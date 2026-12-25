@@ -1,0 +1,63 @@
+variables:
+  # Keep the versions in step with rokit.toml (tools/tests/release.spec.luau
+  # checks them) and each checksum with its release archive.
+  LUNE_VERSION: "0.10.4"
+  LUNE_SHA256: "ffba0bd404ae078c9543ef5ac12479938a741aab255768a11a08517ae963b288"
+  DARKLUA_VERSION: "0.19.0"
+  DARKLUA_SHA256: "353b7a7772cec97994fd991fb3c143b39654ff154bd6dabfd7abf9fbe9ab7ea8"
+  ARGON_VERSION: "2.0.29"
+  ARGON_SHA256: "a0c19a38953934cd3229bdc189be0537b46026c8096ac2a9c93a9bdfcfcafe13"
+  LUAU_LSP_VERSION: "1.70.1"
+  LUAU_LSP_SHA256: "1a2ea1ae4f98f8946cefd970a4b54853e11ab4775e6932faa7f60cf920346567"
+
+default:
+  image: ubuntu:24.04
+  # `local-docker` is the maintainer's self-hosted Docker runner. Use
+  # `saas-linux-small-amd64` for GitLab's hosted runners.
+  tags: [local-docker]
+  interruptible: true
+
+stages: [build, deploy]
+
+.install_tools: &install_tools
+  - apt-get update && apt-get install -y --no-install-recommends curl unzip ca-certificates
+  - curl -fsSL -o lune.zip "https://github.com/lune-org/lune/releases/download/v${LUNE_VERSION}/lune-${LUNE_VERSION}-linux-x86_64.zip"
+  - echo "${LUNE_SHA256}  lune.zip" | sha256sum -c -
+  - unzip -o lune.zip -d /usr/local/bin && chmod +x /usr/local/bin/lune
+  - curl -fsSL -o darklua.zip "https://github.com/seaofvoices/darklua/releases/download/v${DARKLUA_VERSION}/darklua-linux-x86_64.zip"
+  - echo "${DARKLUA_SHA256}  darklua.zip" | sha256sum -c -
+  - unzip -o darklua.zip -d /usr/local/bin && chmod +x /usr/local/bin/darklua
+  - curl -fsSL -o argon.zip "https://github.com/argon-rbx/argon/releases/download/${ARGON_VERSION}/argon-${ARGON_VERSION}-linux-x86_64.zip"
+  - echo "${ARGON_SHA256}  argon.zip" | sha256sum -c -
+  - unzip -o argon.zip -d /usr/local/bin && chmod +x /usr/local/bin/argon
+  - curl -fsSL -o luau-lsp.zip "https://github.com/JohnnyMorganz/luau-lsp/releases/download/${LUAU_LSP_VERSION}/luau-lsp-linux-x86_64.zip"
+  - echo "${LUAU_LSP_SHA256}  luau-lsp.zip" | sha256sum -c -
+  - unzip -o luau-lsp.zip -d /usr/local/bin && chmod +x /usr/local/bin/luau-lsp
+
+# The release gate, the same command as locally: specs, type checks, both
+# models, and the specs again against the minified source.
+build_model:
+  stage: build
+  before_script: *install_tools
+  script:
+    - lune run tools/verify.luau
+  artifacts:
+    expire_in: 2 weeks
+    paths:
+      - build/Servare.rbxm
+      - build/Servare-source.rbxm
+
+# The documentation site (GitLab Pages), built with Astro Starlight from the
+# docs and committed benchmark results; check-links.mjs fails on broken links.
+pages:
+  stage: deploy
+  image: node:22-slim
+  script:
+    - cd tools/site
+    - npm ci
+    - npm run build
+  artifacts:
+    paths:
+      - public
+  rules:
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH

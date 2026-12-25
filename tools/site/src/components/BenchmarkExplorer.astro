@@ -1,0 +1,375 @@
+---
+import type { BenchMode, BenchmarksData } from '../lib/types';
+
+interface Props {
+	data: BenchmarksData;
+}
+
+const { data } = Astro.props;
+const modes: BenchMode[] = ['native', 'interpreted'];
+const MODE_LABEL: Record<BenchMode, string> = {
+	native: '@native (server)',
+	interpreted: 'Interpreted (client)',
+};
+
+const workloads = data.workloads;
+const libraries = data.libraries;
+
+type Cell = [median: number, mean: number, min: number, max: number];
+const byMode: Record<BenchMode, Record<string, Record<string, Cell>>> = {
+	native: {},
+	interpreted: {},
+};
+for (const m of modes) {
+	for (const w of workloads) byMode[m][w.id] = {};
+}
+for (const r of data.rows) {
+	if (r.status === 'ok' && byMode[r.mode]?.[r.workload]) {
+		byMode[r.mode][r.workload][r.lib] = [r.median_ms, r.mean_ms, r.min_ms, r.max_ms];
+	}
+}
+
+const TICKS = 5;
+const defaultWorkload = 'dict_merge_deep_state';
+
+function rowsFor(mode: BenchMode, workloadId: string) {
+	const map = byMode[mode][workloadId];
+	const list = libraries
+		.filter((l) => map[l.id])
+		.map((l) => ({
+			id: l.id,
+			name: l.displayName,
+			notes: l.notes,
+			cell: map[l.id],
+		}))
+		.sort((a, b) => a.cell[0] - b.cell[0]);
+	const maxMs = Math.max(0.1, ...list.map((x) => x.cell[0]));
+	const step = [0.5, 1, 2, 5, 10, 15, 20, 25].find((s) => s * TICKS >= maxMs) ?? Math.ceil(maxMs / TICKS);
+	const scale = step * TICKS;
+	const ticks = Array.from({ length: TICKS + 1 }, (_, i) => Number((i * step).toFixed(1)));
+	const servare = list.find((x) => x.id === 'Servare')!;
+	const rival = list.find((x) => x.id !== 'Servare')!;
+	const ratio = rival ? rival.cell[0] / servare.cell[0] : 1;
+	const verdict =
+		!rival || Math.abs(ratio - 1) < 0.005
+			? 'Even'
+			: ratio > 1
+				? `Servare ${ratio.toFixed(2)}× faster than ${rival.name}`
+				: `${rival.name} ${(1 / ratio).toFixed(2)}× faster than Servare`;
+	return { list, scale, ticks, servare, verdict };
+}
+
+const initial = rowsFor('native', defaultWorkload);
+const initialMeta = workloads.find((w) => w.id === defaultWorkload)!;
+const share = (ms: number, scale: number) => `--w:${((ms / scale) * 100).toFixed(2)}%`;
+
+const payload = {
+	workloads,
+	libraries,
+	byMode,
+	defaultWorkload,
+};
+const json = JSON.stringify(payload).replace(/</g, '\\u003c');
+
+function cellText(mode: BenchMode, workloadId: string, libId: string): string {
+	const c = byMode[mode][workloadId]?.[libId];
+	return c ? `${c[0].toFixed(3)}` : '—';
+}
+---
+
+<div class="cx explorer not-content" data-bench-explorer>
+	<div class="cx-frame">
+		<div class="cx-bar-top">
+			<div class="cx-control">
+				<span class="cx-control-label" id="bx-mode-label">Luau mode</span>
+				<div class="cx-seg" role="group" aria-labelledby="bx-mode-label">
+					<button type="button" data-mode="native" aria-pressed="true">@native (server)</button>
+					<button type="button" data-mode="interpreted" aria-pressed="false">Interpreted (client)</button>
+				</div>
+			</div>
+			<div class="cx-control">
+				<label class="cx-control-label" for="bx-workload">Workload</label>
+				<select class="cx-select" id="bx-workload" data-workload>
+					{
+						workloads.map((w) => (
+							<option value={w.id} selected={w.id === defaultWorkload}>
+								{w.label}
+							</option>
+						))
+					}
+				</select>
+			</div>
+		</div>
+
+		<figure class="cx-body">
+			<figcaption class="caption">
+				<span class="cx-title" data-chart-title>{initialMeta.label} — {MODE_LABEL.native}</span>
+				<span class="cx-note" data-chart-desc>{initialMeta.description}</span>
+				<span class="verdict" data-verdict>{initial.verdict}</span>
+				<span class="cx-legend">
+					<span><i class="cx-c1"></i>Servare</span>
+					<span><i class="cx-rest"></i>Other libraries</span>
+				</span>
+			</figcaption>
+			<div class="cx-rows" data-rows role="group" aria-label="Library timings">
+				{
+					initial.list.map((entry, idx) => (
+						<button
+							type="button"
+							class="cx-row"
+							data-lib={entry.id}
+							aria-pressed={idx === 0 ? 'true' : 'false'}
+						>
+							<span class="cx-name">{entry.name}</span>
+							<span class="cx-track">
+								<span
+									class:list={['cx-fill', entry.id === 'Servare' ? 'cx-c1' : 'cx-rest']}
+									style={share(entry.cell[0], initial.scale)}
+								/>
+							</span>
+							<span class="cx-value">{entry.cell[0].toFixed(3)} ms</span>
+						</button>
+					))
+				}
+			</div>
+			<div class="cx-axis" aria-hidden="true">
+				<span data-ticks>
+					{initial.ticks.map((t) => <span>{t}</span>)}
+				</span>
+			</div>
+		</figure>
+
+		<div class="cx-readout" data-readout>
+			<div>
+				<p class="cx-readout-name" data-r-title>{initial.list[0].name}</p>
+				<p class="cx-note" data-r-note>{initial.list[0].notes}</p>
+			</div>
+			<dl>
+				<div>
+					<dt>Median</dt>
+					<dd data-r-med>{initial.list[0].cell[0].toFixed(3)} ms</dd>
+				</div>
+				<div>
+					<dt>Mean</dt>
+					<dd data-r-mean>{initial.list[0].cell[1].toFixed(3)} ms</dd>
+				</div>
+				<div>
+					<dt>Min–Max</dt>
+					<dd data-r-range>
+						{initial.list[0].cell[2].toFixed(3)}–{initial.list[0].cell[3].toFixed(3)} ms
+					</dd>
+				</div>
+				<div>
+					<dt>vs Servare</dt>
+					<dd data-r-ratio>
+						{(initial.list[0].cell[0] / initial.servare.cell[0]).toFixed(2)}×
+					</dd>
+				</div>
+			</dl>
+		</div>
+	</div>
+
+	<div class="tables">
+		{
+			modes.map((m) => (
+				<div class="cx-frame table-box">
+					<div class="cx-body">
+						<div class="cx-scroll">
+							<table>
+								<caption>
+									All 12 workloads in {MODE_LABEL[m]} — median milliseconds over {data.rounds} P-core
+									pinned rounds (lower is better).
+								</caption>
+								<thead>
+									<tr>
+										<th>Workload</th>
+										{libraries.map((l) => (
+											<th>{l.displayName}</th>
+										))}
+									</tr>
+								</thead>
+								<tbody>
+									{workloads.map((w) => (
+										<tr>
+											<th>{w.label}</th>
+											{libraries.map((l) => (
+												<td class:list={[{ 'is-servare': l.id === 'Servare' }]}>
+													{cellText(m, w.id, l.id)}
+												</td>
+											))}
+										</tr>
+									))}
+								</tbody>
+							</table>
+						</div>
+					</div>
+				</div>
+			))
+		}
+	</div>
+
+	<script is:inline type="application/json" data-payload set:html={json} />
+</div>
+
+<script>
+	for (const root of document.querySelectorAll<HTMLElement>('[data-bench-explorer]')) {
+		const raw = root.querySelector<HTMLScriptElement>('script[data-payload]')?.textContent;
+		if (!raw) continue;
+		const data = JSON.parse(raw) as {
+			workloads: { id: string; label: string; description: string }[];
+			libraries: { id: string; displayName: string; notes: string }[];
+			byMode: Record<string, Record<string, Record<string, [number, number, number, number]>>>;
+			defaultWorkload: string;
+		};
+
+		let mode = 'native';
+		let workloadId = data.defaultWorkload;
+		let selectedLib = 'Servare';
+
+		const modeBtns = [...root.querySelectorAll<HTMLButtonElement>('[data-mode]')];
+		const select = root.querySelector<HTMLSelectElement>('[data-workload]')!;
+		const rowsEl = root.querySelector<HTMLElement>('[data-rows]')!;
+		const ticksEl = root.querySelector<HTMLElement>('[data-ticks]')!;
+		const titleEl = root.querySelector<HTMLElement>('[data-chart-title]')!;
+		const descEl = root.querySelector<HTMLElement>('[data-chart-desc]')!;
+		const verdictEl = root.querySelector<HTMLElement>('[data-verdict]')!;
+		const rTitle = root.querySelector<HTMLElement>('[data-r-title]')!;
+		const rNote = root.querySelector<HTMLElement>('[data-r-note]')!;
+		const rMed = root.querySelector<HTMLElement>('[data-r-med]')!;
+		const rMean = root.querySelector<HTMLElement>('[data-r-mean]')!;
+		const rRange = root.querySelector<HTMLElement>('[data-r-range]')!;
+		const rRatio = root.querySelector<HTMLElement>('[data-r-ratio]')!;
+
+		const TICKS = 5;
+		const MODE_LABEL: Record<string, string> = {
+			native: '@native (server)',
+			interpreted: 'Interpreted (client)',
+		};
+
+		const renderReadout = (
+			entry: { id: string; displayName: string; notes: string; cell: [number, number, number, number] },
+			servareMs: number
+		) => {
+			selectedLib = entry.id;
+			for (const b of rowsEl.querySelectorAll<HTMLButtonElement>('button.cx-row')) {
+				b.setAttribute('aria-pressed', String(b.dataset.lib === entry.id));
+			}
+			rTitle.textContent = entry.displayName;
+			rNote.textContent = entry.notes;
+			rMed.textContent = `${entry.cell[0].toFixed(3)} ms`;
+			rMean.textContent = `${entry.cell[1].toFixed(3)} ms`;
+			rRange.textContent = `${entry.cell[2].toFixed(3)}–${entry.cell[3].toFixed(3)} ms`;
+			rRatio.textContent = `${(entry.cell[0] / servareMs).toFixed(2)}×`;
+		};
+
+		const render = () => {
+			for (const b of modeBtns) b.setAttribute('aria-pressed', String(b.dataset.mode === mode));
+			const meta = data.workloads.find((w) => w.id === workloadId)!;
+			const map = data.byMode[mode][workloadId];
+			const list = data.libraries
+				.filter((l) => map[l.id])
+				.map((l) => ({ ...l, cell: map[l.id] }))
+				.sort((a, b) => a.cell[0] - b.cell[0]);
+
+			const maxMs = Math.max(0.1, ...list.map((x) => x.cell[0]));
+			const step = [0.5, 1, 2, 5, 10, 15, 20, 25].find((s) => s * TICKS >= maxMs) ?? Math.ceil(maxMs / TICKS);
+			const scale = step * TICKS;
+			const ticks = Array.from({ length: TICKS + 1 }, (_, i) => Number((i * step).toFixed(1)));
+
+			const servare = list.find((x) => x.id === 'Servare')!;
+			const rival = list.find((x) => x.id !== 'Servare');
+			const ratio = rival ? rival.cell[0] / servare.cell[0] : 1;
+			verdictEl.textContent =
+				!rival || Math.abs(ratio - 1) < 0.005
+					? 'Even'
+					: ratio > 1
+						? `Servare ${ratio.toFixed(2)}× faster than ${rival.displayName}`
+						: `${rival.displayName} ${(1 / ratio).toFixed(2)}× faster than Servare`;
+
+			titleEl.textContent = `${meta.label} — ${MODE_LABEL[mode]}`;
+			descEl.textContent = meta.description;
+
+			rowsEl.innerHTML = '';
+			for (const entry of list) {
+				const btn = document.createElement('button');
+				btn.type = 'button';
+				btn.className = 'cx-row';
+				btn.dataset.lib = entry.id;
+				btn.setAttribute('aria-pressed', 'false');
+
+				const name = document.createElement('span');
+				name.className = 'cx-name';
+				name.textContent = entry.displayName;
+
+				const track = document.createElement('span');
+				track.className = 'cx-track';
+
+				const fill = document.createElement('span');
+				fill.className = `cx-fill ${entry.id === 'Servare' ? 'cx-c1' : 'cx-rest'}`;
+				fill.style.setProperty('--w', `${((entry.cell[0] / scale) * 100).toFixed(2)}%`);
+				track.appendChild(fill);
+
+				const val = document.createElement('span');
+				val.className = 'cx-value';
+				val.textContent = `${entry.cell[0].toFixed(3)} ms`;
+
+				btn.append(name, track, val);
+				btn.addEventListener('click', () => renderReadout(entry, servare.cell[0]));
+				rowsEl.appendChild(btn);
+			}
+
+			ticksEl.innerHTML = '';
+			for (const t of ticks) {
+				const s = document.createElement('span');
+				s.textContent = String(t);
+				ticksEl.appendChild(s);
+			}
+
+			const active = list.find((x) => x.id === selectedLib) ?? list[0];
+			renderReadout(active, servare.cell[0]);
+		};
+
+		for (const b of modeBtns) {
+			b.addEventListener('click', () => {
+				mode = b.dataset.mode!;
+				render();
+			});
+		}
+		select.addEventListener('change', () => {
+			workloadId = select.value;
+			render();
+		});
+		render();
+	}
+</script>
+
+<style>
+	.explorer {
+		display: grid;
+		gap: 1.5rem;
+	}
+
+	.caption {
+		display: grid;
+		gap: 0.25rem;
+		margin-bottom: 0.875rem;
+	}
+
+	.verdict {
+		color: var(--iterum-cobalt);
+		font-weight: 600;
+		font-size: var(--sl-text-xs);
+		margin-top: 0.125rem;
+	}
+
+	.tables {
+		display: grid;
+		gap: 1.25rem;
+	}
+
+	.is-servare {
+		font-weight: 600;
+		color: var(--iterum-ink);
+		background: var(--iterum-recessed);
+	}
+</style>

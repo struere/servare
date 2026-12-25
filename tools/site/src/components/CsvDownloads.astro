@@ -1,0 +1,117 @@
+---
+import type { BenchmarksData } from '../lib/types';
+
+interface Props {
+	data: BenchmarksData;
+}
+
+const { data } = Astro.props;
+
+const kilobytes = (bytes: number) =>
+	`${(bytes / 1024).toLocaleString('en-US', { minimumFractionDigits: 1, maximumFractionDigits: 1 })} KB`;
+---
+
+<div class="cx csv not-content">
+	<ul class="cx-frame">
+		{
+			data.downloads.map((item) => (
+				<li>
+					<div class="text">
+						<p class="cx-title">{item.label}</p>
+						<p class="description">{item.description}</p>
+						<p class="cx-note">
+							<code>{item.filename}</code>, {item.rows.toLocaleString('en-US')} rows, {kilobytes(item.bytes)}
+						</p>
+					</div>
+					<a class="download" href={item.href} download={item.filename}>
+						Download CSV<span class="sr-only">: {item.filename}</span>
+					</a>
+				</li>
+			))
+		}
+	</ul>
+</div>
+
+<style>
+	ul {
+		list-style: none;
+		margin: 0;
+		padding: 0;
+	}
+
+	li {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		justify-content: space-between;
+		gap: 0.75rem 1.25rem;
+		padding: 0.875rem 1rem;
+	}
+
+	li + li {
+		border-top: 1px solid var(--iterum-border);
+	}
+
+	.text {
+		flex: 1 1 18rem;
+		min-width: 0;
+		display: grid;
+		gap: 0.25rem;
+	}
+
+	.description {
+		color: var(--iterum-body);
+		overflow-wrap: anywhere;
+	}
+
+	.cx-note code {
+		color: var(--iterum-ink);
+		background: var(--iterum-recessed);
+		padding: 0.0625rem 0.3125rem;
+		border-radius: var(--iterum-radius);
+	}
+
+	.cx a.download {
+		flex: 0 0 auto;
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		border-radius: var(--iterum-radius);
+		background: var(--iterum-cobalt);
+		color: var(--iterum-on-cobalt);
+		padding: 0.4375rem 0.875rem;
+		font-size: var(--sl-text-xs);
+		font-weight: 600;
+		line-height: 1.35;
+		text-decoration: none;
+		white-space: nowrap;
+	}
+
+	.cx a.download:hover {
+		background: var(--iterum-cobalt-hover);
+		color: var(--iterum-on-cobalt);
+	}
+
+	@container (max-width: 34rem) {
+		li {
+			padding-inline: 0.75rem;
+		}
+
+		.cx a.download {
+			flex: 1 1 100%;
+			text-align: center;
+		}
+	}
+
+	@media (pointer: coarse) {
+		.cx a.download {
+			min-height: 2.5rem;
+		}
+	}
+
+	@media (forced-colors: active) {
+		.cx a.download {
+			border: 1px solid;
+		}
+	}
+</style>

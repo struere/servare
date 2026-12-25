@@ -1,0 +1,810 @@
+---
+import { Code, TabItem, Tabs } from '@astrojs/starlight/components';
+import type { BenchMode, BenchmarksData, QuickStartData, RivalRow } from '../lib/types';
+
+interface Props {
+	data: BenchmarksData;
+	quickstart: QuickStartData;
+}
+
+const { data, quickstart } = Astro.props;
+const releases = `${data.repoUrl}/-/releases`;
+
+function findRow(lib: string, mode: BenchMode, workload: string): RivalRow {
+	const found = data.rows.find((r) => r.lib === lib && r.mode === mode && r.workload === workload && r.status === 'ok');
+	if (!found) throw new Error(`benchmarks has no ${lib}/${mode}/${workload} row`);
+	return found;
+}
+
+const gFlat = findRow('Servare', 'native', 'array_flatten_3lvl_64');
+const sFlat = findRow('Sift', 'native', 'array_flatten_3lvl_64');
+const gDeep = findRow('Servare', 'native', 'dict_merge_deep_state');
+const sDeep = findRow('Sift', 'native', 'dict_merge_deep_state');
+const gSet = findRow('Servare', 'native', 'set_intersect_256x8');
+const sSet = findRow('Sift', 'native', 'set_intersect_256x8');
+
+const readings = [
+	{
+		label: 'Deep merge',
+		value: `${gDeep.median_ms.toFixed(2)} ms`,
+		detail: `${(sDeep.median_ms / gDeep.median_ms).toFixed(2)}× vs Sift`,
+	},
+	{
+		label: '3-level flatten',
+		value: `${gFlat.median_ms.toFixed(2)} ms`,
+		detail: `${(sFlat.median_ms / gFlat.median_ms).toFixed(2)}× vs Sift`,
+	},
+	{
+		label: 'Set intersection',
+		value: `${gSet.median_ms.toFixed(2)} ms`,
+		detail: `${(sSet.median_ms / gSet.median_ms).toFixed(2)}× vs Sift`,
+	},
+];
+
+// Visual diagram of copy-on-write structural sharing during mergeDeep / setIn.
+const layoutSlots = [
+	{ name: 'root', kind: 'cloned spine', width: 2, framing: true },
+	{ name: 'ui', kind: 'cloned spine', width: 2, framing: true },
+	{ name: 'modal', kind: 'patched leaf', width: 2, framing: true },
+	{ name: 'world', kind: 'shared ref', width: 1, framing: false },
+	{ name: 'inventory', kind: 'shared ref', width: 1, framing: false },
+	{ name: 'players', kind: 'shared ref', width: 1, framing: false },
+];
+const totalUnits = layoutSlots.reduce((sum, s) => sum + s.width, 0);
+
+const SNAPSHOT_WORKLOADS = [
+	{ id: 'array_concat_3x32', label: 'Array.concat (3 × 32)' },
+	{ id: 'array_map_64', label: 'Array.map (64)' },
+	{ id: 'array_slice_32_of_128', label: 'Array.slice (32 of 128)' },
+	{ id: 'array_flatten_3lvl_64', label: 'Array.flatten (3-lvl)' },
+	{ id: 'dict_merge_deep_state', label: 'Dict.mergeDeep (state)' },
+	{ id: 'dict_set_noop_sharing', label: 'Dict.set (no-op)' },
+	{ id: 'set_intersect_256x8', label: 'Set.intersection (256×8)' },
+	{ id: 'equals_deep_state', label: 'equalsDeep (state)' },
+];
+
+const modes: BenchMode[] = ['native', 'interpreted'];
+const TICKS = 5;
+
+function bestRival(mode: BenchMode, workload: string): RivalRow {
+	const others = data.rows
+		.filter((r) => r.lib !== 'Servare' && r.mode === mode && r.workload === workload && r.status === 'ok')
+		.sort((a, b) => a.median_ms - b.median_ms);
+	if (!others.length) throw new Error(`no rival row for ${mode}/${workload}`);
+	return others[0];
+}
+
+const largest = Math.max(
+	...modes.flatMap((m) =>
+		SNAPSHOT_WORKLOADS.flatMap((w) => [findRow('Servare', m, w.id).median_ms, bestRival(m, w.id).median_ms])
+	)
+);
+const step = [1, 2, 5, 10, 15, 20, 25, 50].find((s) => s * TICKS >= largest) ?? Math.ceil(largest / TICKS);
+const scale = step * TICKS;
+const ticks = Array.from({ length: TICKS + 1 }, (_, i) => i * step);
+
+type SnapshotCell = [servareMs: number, rivalMs: number, rivalName: string];
+const payload = {
+	scale,
+	modes: Object.fromEntries(
+		modes.map((m) => [
+			m,
+			Object.fromEntries(
+				SNAPSHOT_WORKLOADS.map((w) => {
+					const g = findRow('Servare', m, w.id);
+					const r = bestRival(m, w.id);
+					return [w.id, [g.median_ms, r.median_ms, r.displayName] as SnapshotCell];
+				})
+			),
+		])
+	) as Record<BenchMode, Record<string, SnapshotCell>>,
+};
+const share = (ms: number) => `--w:${((ms / scale) * 100).toFixed(2)}%`;
+
+const guides = [
+	{ href: '/getting-started/', title: 'Getting started', text: 'Install the single module and build immutable state updates.' },
+	{ href: '/api/', title: 'API reference', text: 'Every top-level, Array/List, Dictionary/Dict, deep path, and Set helper.' },
+	{ href: '/migrating/', title: 'Migrating', text: 'Side-by-side equivalents from Cryo, Sift, Llama, and TableUtil.' },
+	{ href: '/benchmarks/', title: 'Benchmarks', text: 'Interactive 5-way timings in @native and Interpreted Luau across 12 workloads.' },
+	{ href: '/design/', title: 'Design', text: 'Copy-on-write sharing, C table.move fast paths, O(min) sets, and cycle safety.' },
+	{ href: '/changelog/', title: 'Changelog', text: 'What changed in each release.' },
+];
+---
+
+<div class="home" data-home-landing>
+	<section class="hero-grid not-content" aria-label="Introduction">
+		<div class="intro">
+			<a class="release" href={releases}>Release v{data.version}</a>
+			<p class="name" aria-hidden="true">Servare</p>
+			<p class="summary">
+				Servare is a single-file immutable collections library for Roblox and Luau. It combines copy-on-write
+				structural sharing with native Luau C fast paths, deep path operations, and cycle-safe equality.
+			</p>
+			<div class="actions">
+				<a class="action primary" href="/getting-started/">Get started</a>
+				<a class="action" href="/benchmarks/">Explore benchmarks</a>
+				<a class="action plain" href="/api/">API reference</a>
+			</div>
+			<dl class="readings">
+				{
+					readings.map((r) => (
+						<div>
+							<dt>{r.label}</dt>
+							<dd>
+								<strong>{r.value}</strong>
+								<span>{r.detail}</span>
+							</dd>
+						</div>
+					))
+				}
+			</dl>
+			<p class="conditions">
+				Median of {data.rounds} P-core pinned rounds under <code>@native</code> Luau (luneblox {data.luneblox}).
+			</p>
+		</div>
+
+		<div class="start">
+			<Tabs>
+				{
+					quickstart.tabs.map((tab) => (
+						<TabItem label={tab.label}>
+							<Code lang="luau" title={tab.title} code={tab.code} />
+						</TabItem>
+					))
+				}
+			</Tabs>
+			{quickstart.lead && <p class="lead">{quickstart.lead}</p>}
+		</div>
+
+		<figure class="layout">
+			<figcaption>
+				<code>Dictionary.mergeDeep</code> and path mutators (<code>setIn</code>, <code>updateIn</code>,
+				<code>deleteIn</code>) clone only the modified spine on write. Untouched sibling subtrees stay shared by
+				reference, and no-op writes return the original table with zero allocations.
+			</figcaption>
+			<ol style={`--units:${totalUnits}`}>
+				{
+					layoutSlots.map((slot) => (
+						<li class:list={[{ framing: slot.framing }]} style={`--n:${slot.width}`}>
+							<span class="cells" aria-hidden="true">
+								{Array.from({ length: slot.width }, () => (
+									<i />
+								))}
+							</span>
+							<span class="field"><code>{slot.name}</code></span>
+							<span class="type">{slot.kind}</span>
+						</li>
+					))
+				}
+			</ol>
+		</figure>
+	</section>
+
+	<section class="rail not-content" aria-labelledby="home-capabilities">
+		<div class="rail-head">
+			<h2 id="home-capabilities">Why Servare</h2>
+		</div>
+		<div class="capabilities">
+			<div>
+				<h3>Zero-alloc structural sharing</h3>
+				<p>
+					No-op writes across <code>set</code>, <code>update</code>, <code>removeKey</code>,
+					<code>removeIndex</code>, <code>setIn</code>, <code>Set.add</code>, and <code>Set.delete</code>
+					return the input table directly — keeping <code>next == prev</code> checks fast in React, Roact,
+					Flux, and Reflex.
+				</p>
+			</div>
+			<div>
+				<h3>Deep paths &amp; copy-on-write merge</h3>
+				<p>
+					Built-in <code>getIn</code>, <code>hasIn</code>, <code>setIn</code>, <code>updateIn</code>, and
+					<code>deleteIn</code> update arbitrary nested paths safely, while <code>mergeDeep</code> shares
+					untouched sibling branches instead of deep-cloning the whole tree.
+				</p>
+			</div>
+			<div>
+				<h3>Native Luau C fast paths</h3>
+				<p>
+					Uses <code>table.create</code>, <code>table.move</code>, <code>table.clone</code>,
+					<code>table.find</code>, and <code>select</code> everywhere (zero vararg tables), single-buffer
+					<code>flatten</code>, and lockstep <code>O(min(|a|, |b|))</code> set intersection.
+				</p>
+			</div>
+			<div>
+				<h3>Cycle-safe &amp; Cryo/Sift drop-in</h3>
+				<p>
+					<code>copyDeep</code>, <code>freezeDeep</code>, and <code>equalsDeep</code> handle cycles without
+					stack overflow (with zero tracking allocations below depth 8). Ships as one strict Luau file with
+					<code>Array</code>/<code>List</code>, <code>Dictionary</code>/<code>Dict</code>, <code>Set</code>,
+					and <code>None</code>.
+				</p>
+			</div>
+		</div>
+	</section>
+
+	<section class="rail not-content" aria-labelledby="home-frame" data-home-bench data-mode="native">
+		<div class="rail-head cx">
+			<h2 id="home-frame">Servare vs best rival</h2>
+			<p>
+				Median time across 5 libraries (Servare, Sift, Cryo, Llama, TableUtil). Shorter is better, and both modes
+				share one scale.
+			</p>
+			<div class="cx-control">
+				<span class="cx-control-label" id="home-mode-label">Luau mode</span>
+				<div class="cx-seg" role="group" aria-labelledby="home-mode-label">
+					<button type="button" data-set-mode="native" aria-pressed="true">@native (server)</button>
+					<button type="button" data-set-mode="interpreted" aria-pressed="false">Interpreted (client)</button>
+				</div>
+			</div>
+			<div class="cx-legend">
+				<span><i class="cx-c1"></i>Servare</span>
+				<span><i class="cx-compare"></i>Fastest other library</span>
+			</div>
+			<p><a href="/benchmarks/">Explore all 12 workloads</a></p>
+			<p class="sr-only" role="status" data-home-status></p>
+		</div>
+		<div class="snapshot cx">
+			<figure>
+				<figcaption class="cx-title">Core workloads (milliseconds, lower is better)</figcaption>
+				<div class="cx-rows">
+					<div class="cx-row column-names" aria-hidden="true">
+						<span></span><span></span><span class="cx-value">Servare</span><span class="cx-value">Best rival</span>
+					</div>
+					{
+						SNAPSHOT_WORKLOADS.map((w) => {
+							const g = findRow('Servare', 'native', w.id);
+							const r = bestRival('native', w.id);
+							return (
+								<div class="cx-row" data-key={w.id}>
+									<span class="cx-name">{w.label}</span>
+									<span class="cx-track dual">
+										<span class="cx-fill cx-c1" data-p style={share(g.median_ms)} />
+										<span class="cx-fill cx-compare" data-r style={share(r.median_ms)} />
+									</span>
+									<span class="cx-value">
+										<span data-pms>{g.median_ms.toFixed(2)}</span> ms
+									</span>
+									<span class="cx-value rival-col">
+										<span data-rms>{r.median_ms.toFixed(2)}</span> ms
+										<small data-rname>{r.displayName}</small>
+									</span>
+								</div>
+							);
+						})
+					}
+				</div>
+				<div class="cx-axis" aria-hidden="true">
+					<span>{ticks.map((t) => <span>{t}</span>)}</span>
+				</div>
+			</figure>
+		</div>
+		<script is:inline type="application/json" data-payload set:html={JSON.stringify(payload).replace(/</g, '\\u003c')} />
+	</section>
+
+	{
+		Astro.slots.has('whats-new') && (
+			<section class="rail" aria-labelledby="home-new">
+				<div class="rail-head not-content">
+					<h2 id="home-new">What's in v{data.version}</h2>
+					<p>
+						<a href="/changelog/">Read the full changelog</a>
+					</p>
+				</div>
+				<div class="whats-new">
+					<slot name="whats-new" />
+				</div>
+			</section>
+		)
+	}
+
+	<section class="rail not-content" aria-labelledby="home-guides">
+		<div class="rail-head">
+			<h2 id="home-guides">Guides and reference</h2>
+		</div>
+		<ul class="guides">
+			{
+				guides.map((g) => (
+					<li>
+						<a href={g.href}>{g.title}</a>
+						<span>{g.text}</span>
+					</li>
+				))
+			}
+		</ul>
+	</section>
+</div>
+
+<script>
+	for (const root of document.querySelectorAll<HTMLElement>('[data-home-bench]')) {
+		const raw = root.querySelector<HTMLScriptElement>('script[data-payload]')?.textContent;
+		if (!raw) continue;
+		const payload = JSON.parse(raw) as {
+			scale: number;
+			modes: Record<string, Record<string, [number, number, string]>>;
+		};
+		const status = root.querySelector<HTMLElement>('[data-home-status]');
+		const buttons = [...root.querySelectorAll<HTMLButtonElement>('[data-set-mode]')];
+		const rows = [...root.querySelectorAll<HTMLElement>('[data-key]')];
+
+		const apply = (mode: string) => {
+			root.dataset.mode = mode;
+			for (const b of buttons) b.setAttribute('aria-pressed', String(b.dataset.setMode === mode));
+			const cells = payload.modes[mode];
+			if (!cells) return;
+			for (const row of rows) {
+				const key = row.dataset.key!;
+				const entry = cells[key];
+				if (!entry) continue;
+				const [gMs, rMs, rName] = entry;
+				row.querySelector<HTMLElement>('[data-p]')?.style.setProperty('--w', `${((gMs / payload.scale) * 100).toFixed(2)}%`);
+				row.querySelector<HTMLElement>('[data-r]')?.style.setProperty('--w', `${((rMs / payload.scale) * 100).toFixed(2)}%`);
+				const pEl = row.querySelector<HTMLElement>('[data-pms]');
+				const rEl = row.querySelector<HTMLElement>('[data-rms]');
+				const nEl = row.querySelector<HTMLElement>('[data-rname]');
+				if (pEl) pEl.textContent = gMs.toFixed(2);
+				if (rEl) rEl.textContent = rMs.toFixed(2);
+				if (nEl) nEl.textContent = rName;
+			}
+			if (status) status.textContent = `Showing ${mode === 'native' ? '@native' : 'Interpreted'} timings.`;
+		};
+
+		for (const b of buttons) {
+			b.addEventListener('click', () => apply(b.dataset.setMode!));
+		}
+	}
+</script>
+
+<style>
+	.home {
+		color: var(--iterum-body);
+	}
+
+	.home :is(p, dl, dd, ol, ul, figure, h2, h3) {
+		margin: 0;
+	}
+
+	.home :is(section.not-content, .rail-head) a:not(.action, .release) {
+		color: var(--sl-color-text-accent);
+		text-decoration-thickness: 1px;
+		text-underline-offset: 0.2em;
+	}
+
+	.home :is(section.not-content, .rail-head) a:not(.action, .release):hover {
+		color: var(--iterum-ink);
+	}
+
+	.home section.not-content :not(pre) > code {
+		font-size: 0.9em;
+		overflow-wrap: anywhere;
+	}
+
+	.hero-grid {
+		display: grid;
+		grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+		gap: clamp(2.5rem, 4vw, 3.5rem) clamp(2rem, 4.5vw, 4.5rem);
+		padding-block: clamp(2.25rem, 5vw, 4rem) clamp(2.5rem, 5vw, 4rem);
+	}
+
+	.intro {
+		display: flex;
+		flex-direction: column;
+		align-items: flex-start;
+	}
+
+	.release {
+		border: 1px solid var(--iterum-border);
+		border-radius: var(--iterum-radius);
+		background: var(--iterum-surface);
+		color: var(--iterum-ink);
+		padding: 0.1875rem 0.625rem;
+		font-size: var(--sl-text-xs);
+		font-weight: 500;
+		text-decoration: none;
+	}
+
+	.release:hover {
+		border-color: var(--iterum-cobalt);
+	}
+
+	.name {
+		color: var(--iterum-ink);
+		font-size: clamp(2.4rem, 4.4vw, 3.6rem);
+		font-weight: 700;
+		letter-spacing: -0.035em;
+		line-height: 1;
+		margin-top: 1.5rem !important;
+	}
+
+	.summary {
+		font-size: var(--sl-text-lg);
+		line-height: 1.55;
+		margin-top: 1rem !important;
+		max-width: 27em;
+		text-wrap: pretty;
+	}
+
+	.actions {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 0.75rem;
+		margin-top: 1.75rem;
+	}
+
+	.action {
+		border: 1px solid var(--iterum-border-strong);
+		border-radius: var(--iterum-radius);
+		color: var(--iterum-ink);
+		padding: 0.5625rem 1rem;
+		font-size: 0.9375rem;
+		font-weight: 500;
+		line-height: 1.3;
+		text-decoration: none;
+	}
+
+	.action:hover {
+		border-color: var(--iterum-cobalt);
+		color: var(--iterum-cobalt);
+	}
+
+	.action.primary {
+		border-color: var(--iterum-cobalt);
+		background: var(--iterum-cobalt);
+		color: var(--iterum-on-cobalt);
+	}
+
+	.action.primary:hover {
+		border-color: var(--iterum-cobalt-hover);
+		background: var(--iterum-cobalt-hover);
+		color: var(--iterum-on-cobalt);
+	}
+
+	.action.plain {
+		border-color: transparent;
+		padding-inline: 0.5rem;
+	}
+
+	.action.plain:hover {
+		text-decoration: underline;
+	}
+
+	.readings {
+		display: grid;
+		grid-template-columns: repeat(3, auto);
+		justify-content: space-between;
+		gap: 0.75rem 1.25rem;
+		width: 100%;
+		margin-top: auto !important;
+		padding-top: 2.25rem;
+	}
+
+	.readings > div + div {
+		border-inline-start: 1px solid var(--iterum-border);
+		padding-inline-start: 1.25rem;
+	}
+
+	.readings dt,
+	.readings dd span {
+		color: var(--iterum-muted);
+		font-size: var(--sl-text-xs);
+		line-height: 1.5;
+	}
+
+	.readings dd strong {
+		display: block;
+		color: var(--iterum-ink);
+		font-size: 1.3125rem;
+		font-weight: 600;
+		letter-spacing: -0.01em;
+		line-height: 1.4;
+		white-space: nowrap;
+	}
+
+	.conditions {
+		color: var(--iterum-muted);
+		font-size: var(--sl-text-xs);
+		margin-top: 0.75rem !important;
+	}
+
+	.start {
+		min-width: 0;
+	}
+
+	.start :global([role='tabpanel'] pre) {
+		min-height: 16.5rem;
+	}
+
+	.lead {
+		color: var(--iterum-muted);
+		font-size: var(--sl-text-sm);
+		margin-top: 0.75rem !important;
+		max-width: 42rem;
+	}
+
+	.layout {
+		grid-column: 1 / -1;
+	}
+
+	.layout figcaption {
+		font-size: var(--sl-text-sm);
+		margin-bottom: 0.875rem;
+	}
+
+	.layout ol {
+		display: grid;
+		grid-template-columns: repeat(var(--units), minmax(0, 1fr));
+		list-style: none;
+		padding: 0;
+	}
+
+	.layout li {
+		grid-column: span var(--n);
+		display: grid;
+		grid-template-rows: auto auto auto;
+		font-size: var(--sl-text-xs);
+		line-height: 1.4;
+		min-width: 0;
+		--mark: var(--iterum-cobalt);
+		--wash: var(--iterum-cobalt-wash);
+	}
+
+	.layout li.framing {
+		--mark: var(--iterum-teal);
+		--wash: var(--iterum-teal-wash);
+	}
+
+	.cells {
+		display: grid;
+		grid-template-columns: repeat(var(--n), minmax(0, 1fr));
+		height: 2.25rem;
+		border-inline-start: 2px solid var(--mark);
+		background: var(--wash);
+		margin-bottom: 0.4375rem;
+	}
+
+	.cells i + i {
+		border-inline-start: 1px solid var(--iterum-ground);
+	}
+
+	.field {
+		color: var(--iterum-ink);
+		font-weight: 500;
+	}
+
+	.type {
+		color: var(--iterum-muted);
+	}
+
+	.rail {
+		display: grid;
+		grid-template-columns: minmax(0, 3fr) minmax(0, 9fr);
+		gap: 2rem clamp(2rem, 4.5vw, 4.5rem);
+		border-top: 1px solid var(--iterum-border);
+		padding-block: clamp(2.5rem, 5vw, 4rem);
+	}
+
+	.rail-head {
+		display: flex;
+		flex-direction: column;
+		align-items: flex-start;
+		gap: 1rem;
+		font-size: var(--sl-text-sm);
+		line-height: 1.55;
+	}
+
+	.rail-head h2 {
+		color: var(--iterum-ink);
+		font-size: 1.5rem;
+		font-weight: 600;
+		letter-spacing: -0.018em;
+		line-height: 1.2;
+		text-wrap: balance;
+	}
+
+	.capabilities {
+		display: grid;
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+	}
+
+	.capabilities > div {
+		padding: 1.75rem;
+	}
+
+	.capabilities > div:nth-child(odd) {
+		border-inline-end: 1px solid var(--iterum-border);
+		padding-inline-start: 0;
+	}
+
+	.capabilities > div:nth-child(even) {
+		padding-inline-end: 0;
+	}
+
+	.capabilities > div:nth-child(-n + 2) {
+		border-bottom: 1px solid var(--iterum-border);
+		padding-top: 0;
+	}
+
+	.capabilities > div:nth-child(n + 3) {
+		padding-bottom: 0;
+	}
+
+	.capabilities h3 {
+		color: var(--iterum-ink);
+		font-size: 1.0625rem;
+		font-weight: 600;
+		line-height: 1.35;
+		margin-bottom: 0.5rem;
+	}
+
+	.capabilities p {
+		font-size: 0.9375rem;
+		line-height: 1.6;
+		max-width: 34rem;
+		text-wrap: pretty;
+	}
+
+	.rail-head.cx {
+		container-type: normal;
+	}
+
+	.snapshot {
+		display: grid;
+		gap: 2rem;
+	}
+
+	.snapshot figcaption {
+		margin-bottom: 0.5rem;
+	}
+
+	.snapshot .cx-row,
+	.snapshot .cx-axis {
+		--cx-label: 11.5rem;
+		grid-template-columns: var(--cx-label) minmax(0, 1fr) 4.75rem 6.5rem;
+		padding-inline: 0;
+	}
+
+	.snapshot .cx-row:not(.column-names) {
+		padding-block: 0.25rem;
+	}
+
+	.snapshot .cx-track.dual {
+		flex-direction: column;
+		align-items: flex-start;
+		justify-content: center;
+		gap: 3px;
+	}
+
+	.snapshot .cx-track.dual .cx-fill {
+		height: 0.5rem;
+		border-radius: 0 2px 2px 0;
+	}
+
+	.rival-col {
+		display: flex;
+		flex-direction: column;
+		align-items: flex-end;
+		line-height: 1.2;
+	}
+
+	.rival-col small {
+		color: var(--iterum-muted);
+		font-size: var(--sl-text-2xs);
+		font-weight: 400;
+	}
+
+	.snapshot .column-names {
+		min-height: 1.5rem;
+	}
+
+	.column-names .cx-value {
+		color: var(--iterum-muted);
+		font-size: var(--sl-text-xs);
+		font-weight: 400;
+	}
+
+	.whats-new {
+		max-width: 72ch;
+		min-width: 0;
+		margin-top: 0;
+		font-size: 0.9375rem;
+	}
+
+	.whats-new :global(:is(h2, h3, h4)) {
+		font-size: 1.0625rem;
+	}
+
+	.whats-new :global(:not(pre) > code) {
+		background: transparent;
+		padding: 0;
+		color: var(--iterum-ink);
+	}
+
+	.whats-new :global(:is(ul, ol)) {
+		padding-inline-start: 1.125rem;
+	}
+
+	.home .guides {
+		list-style: none;
+		padding: 0;
+	}
+
+	.guides li {
+		display: grid;
+		grid-template-columns: minmax(0, 13rem) minmax(0, 1fr);
+		gap: 0.125rem 1.5rem;
+		border-bottom: 1px solid var(--iterum-border);
+		padding-block: 0.75rem;
+		font-size: 0.9375rem;
+	}
+
+	.guides li:first-child {
+		padding-top: 0;
+	}
+
+	.guides li:last-child {
+		border-bottom: 0;
+	}
+
+	.guides a {
+		font-weight: 500;
+	}
+
+	@media (max-width: 60rem) {
+		.hero-grid,
+		.rail {
+			grid-template-columns: minmax(0, 1fr);
+		}
+
+		.readings {
+			justify-content: start;
+		}
+
+		.start :global([role='tabpanel'] pre) {
+			min-height: 0;
+		}
+	}
+
+	@media (max-width: 52rem) {
+		.layout ol {
+			grid-template-columns: minmax(0, 1fr);
+			gap: 3px;
+		}
+
+		.layout li {
+			grid-column: auto;
+			grid-template-rows: none;
+			grid-template-columns: 4.5rem minmax(0, 1fr) auto;
+			align-items: center;
+			gap: 0.75rem;
+		}
+
+		.cells {
+			grid-template-columns: repeat(var(--n), 1.375rem);
+			justify-content: start;
+			justify-self: start;
+			height: 1.375rem;
+			margin: 0;
+		}
+	}
+
+	@media (max-width: 40rem) {
+		.capabilities {
+			grid-template-columns: minmax(0, 1fr);
+		}
+
+		.capabilities > div:nth-child(n) {
+			border-inline-end: 0;
+			border-bottom: 1px solid var(--iterum-border);
+			padding: 1.25rem 0;
+		}
+
+		.capabilities > div:last-child {
+			border-bottom: 0;
+			padding-bottom: 0;
+		}
+
+		.guides li {
+			grid-template-columns: minmax(0, 1fr);
+		}
+	}
+</style>
