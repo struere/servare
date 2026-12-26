@@ -59,7 +59,7 @@ jobs:
         run: lune run tools/verify.luau
 
       - name: Upload built Roblox models
-        uses: actions/upload-artifact@v5
+        uses: actions/upload-artifact@v7
         with:
           name: Servare-models
           path: |
