@@ -76,22 +76,22 @@ performance, ergonomics, or safety gaps:
   `removeKeys`, `removeIndex`, `removeValue`, `setIn`, `updateIn`, `deleteIn`,
   `Set.add`, `Set.delete`) return the original table untouched when nothing
   changes — so React/Roact/Flux/Reflex reference checks (`next == prev`)
-  short-circuit with **zero allocations** (**11× faster than Sift** and
+  short-circuit with **zero allocations** (**10.6× faster than Sift** and
   **47× faster than Cryo** on no-op `Dictionary.set` in native mode).
 - **Copy-on-write deep paths & `mergeDeep`.** Built-in `getIn`, `hasIn`,
   `setIn`, `updateIn`, and `deleteIn` clone only the modified spine while
   leaving sibling subtrees shared. `Dictionary.mergeDeep` preserves untouched
-  subtrees instead of deep-cloning the entire state tree (**5.4× faster than
-  Sift**, **11× faster than Llama**).
+  subtrees instead of deep-cloning the entire state tree (**5.3× faster than
+  Sift**, **11.4× faster than Llama**).
 - **Native Luau C fast paths.** Uses `table.create`, `table.move`,
   `table.clone`, `table.find`, and `select("#", ...)` everywhere (zero
-  `{ ... }` vararg table allocations), single-buffer `Array.flatten` (**6.6×
+  `{ ... }` vararg table allocations), single-buffer `Array.flatten` (**6.7×
   faster than Sift** in native mode), and lockstep `O(min(|a|, |b|))`
-  `Set.intersection` (**5.6× faster native, 9.2× faster interpreted**).
+  `Set.intersection` (**5.5× faster native, 9.9× faster interpreted**).
 - **Cycle-safe deep helpers.** `copyDeep`, `freezeDeep`, and `equalsDeep`
   never stack-overflow on cyclic tables, while `equalsDeep` and `freezeDeep`
   use a zero-allocation depth threshold (`< 8`) for typical state trees
-  (**1.44× faster than Sift and Llama**).
+  (**1.45× faster than Sift and Llama**).
 - **Single file, zero dependencies, strict Luau types.** Ships as one
   `--!native --!optimize 2` `ModuleScript` with Cryo/Sift drop-in aliases
   (`Array`/`List`, `Dictionary`/`Dict`, `Set`, `None`) verified against

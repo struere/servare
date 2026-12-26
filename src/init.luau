@@ -400,6 +400,13 @@ function Array.push(list: { any }, ...: any): { any }
 	if n > 0 then
 		table.move(list, 1, n, 1, out)
 	end
+	if argc == 4 then
+		local a, b, c, d = ...
+		if a ~= nil and a ~= None and b ~= nil and b ~= None and c ~= nil and c ~= None and d ~= nil and d ~= None then
+			out[n + 1], out[n + 2], out[n + 3], out[n + 4] = a, b, c, d
+			return out
+		end
+	end
 	local pos = n
 	for i = 1, argc do
 		local v = select(i, ...)
@@ -719,13 +726,21 @@ function Array.map(list: { any }, mapper: (any, number) -> any): { any }
 		return {}
 	end
 	local out = table.create(n)
-	local pos = 0
+	-- Dense results keep their input index until the first omission.
 	for i = 1, n do
 		local mapped = mapper(list[i], i)
-		if mapped ~= nil and mapped ~= None then
-			pos += 1
-			out[pos] = mapped
+		if mapped == nil or mapped == None then
+			local pos = i - 1
+			for j = i + 1, n do
+				local value = mapper(list[j], j)
+				if value ~= nil and value ~= None then
+					pos += 1
+					out[pos] = value
+				end
+			end
+			return out
 		end
+		out[i] = mapped
 	end
 	return out
 end

@@ -2,6 +2,10 @@
 
 All notable changes to Servare are documented in this file.
 
+## Unreleased
+
+- Accelerated four-value pushes and dense maps. Added tests for omissions, false values and callback order. Refreshed all five-library medians.
+
 ## 0.1.0 — 2026-12-25
 
 Initial release.

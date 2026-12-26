@@ -24,7 +24,7 @@ loops in a single zero-dependency file.
 - `Dictionary.mergeDeep` tracks an `owned` set of freshly cloned tables and
   clones nested tables strictly on write. Untouched sibling branches stay
   structurally shared with the base state instead of deep-cloning the entire
-  tree (delivering **5.4× over Sift** and **11.0× over Llama** in native mode).
+  tree (delivering **5.3× over Sift** and **11.4× over Llama** in native mode).
 - `Dictionary.setIn`, `updateIn`, and `deleteIn` recurse down only the path
   segments, unwinding without cloning if the leaf was unchanged.
 
@@ -48,28 +48,39 @@ loops in a single zero-dependency file.
 - Sift and Llama allocate a fresh intermediate array at every recursive level
   of `flatten` and copy each sub-result up the call stack. Servare writes leaf
   values directly into one pre-sized output buffer via `flattenInto(list,
-  depth, out, pos)` — **6.6× faster than Sift** and **5.0× faster than Llama**
+  depth, out, pos)` — **6.7× faster than Sift** and **5.1× faster than Llama**
   in native mode.
 
 ### 4. Lockstep `O(min(|a|, |b|))` Set Operations
 - `Set.intersection(a, b)` and `Set.isDisjoint(a, b)` advance `next(a, ka)`
   and `next(b, kb)` in lockstep without pre-counting either set. The moment
   the smaller set reaches `nil`, Servare iterates only the smaller set against
-  the larger hash table — independent of argument order (**5.6× faster native,
-  9.2× faster interpreted** on `256 × 8` sets).
+  the larger hash table — independent of argument order (**5.5× faster native,
+  9.9× faster interpreted** on `256 × 8` sets).
 - Multi-set `Set.intersection(s1, s2, ...)` caps each size count at the best
   `smallestCount` seen so far, aborting early on large sets.
 
 ### 5. Depth-Bounded Zero-Allocation Cycle Safety
 - `equalsDeep` and `freezeDeep` recurse directly with an integer `depth`
   counter for `depth < 8`, allocating **zero** tracking tables on normal state
-  trees (**1.44× faster than Sift and Llama**). If recursion ever reaches
+  trees (**1.45× faster than Sift and Llama**). If recursion ever reaches
   `depth == 8` (deep trees or cyclic references), they seamlessly switch to
   visited-map tracking (`equalsDeepCyclic`, `freezeDeepCyclic`) so cyclic
   tables terminate cleanly without stack overflow.
 - `copyDeep` lazily allocates its `seen` map only when encountering nested
   tables or table keys, preserving shared DAG references and handling frozen
   sub-tables and cycles safely.
+
+Four-value pushes read the arguments once and fall back to compaction for
+nil or None. Dense maps write at the input index until the first omission,
+then compact the suffix without replaying callbacks. Filter still needs an
+output cursor for arbitrary predicate results. A table.insert map slowed
+native execution and was discarded.
+
+Three alternating 11-round comparisons against the previous source showed
+11-13% lower interpreted push time and 6-8% lower interpreted map time.
+Native differences ranged from under 1% to 3%. Separate five-way runs
+varied more, even on unchanged operations.
 
 ## 5-Way Benchmark Results
 
@@ -82,32 +93,32 @@ output checksums on every workload.
 
 | Workload | **Servare** | Sift | Cryo | Llama | TableUtil |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| `array_concat_3x32` | **3.706** | 6.360 | 4.846 | 7.744 | 6.443 |
-| `array_push_4_onto_64` | **2.801** | 2.588 | 5.399 | 4.231 | n/a |
-| `array_map_64` | **4.468** | 6.776 | 5.391 | 5.413 | 5.148 |
-| `array_filter_64` | **3.953** | 5.622 | 4.576 | 4.464 | 4.851 |
-| `array_slice_32_of_128` | **1.605** | 4.996 | n/a | 3.970 | n/a |
-| `array_remove_index_64` | **1.860** | 2.452 | 4.677 | 4.056 | n/a |
-| `array_flatten_3lvl_64` | **2.202** | 14.566 | n/a | 10.995 | n/a |
-| `dict_merge_3x16_none` | **3.634** | 5.511 | 4.765 | 4.624 | n/a |
-| `dict_merge_deep_state` | **1.207** | 6.547 | n/a | 13.299 | n/a |
-| `dict_set_noop_sharing` | **0.356** | 3.943 | 16.877 | 13.059 | n/a |
-| `set_intersect_256x8` | **4.284** | 23.941 | n/a | 24.042 | n/a |
-| `equals_deep_state` | **6.017** | 8.661 | n/a | 8.662 | n/a |
+| `array_concat_3x32` | **3.534** | 5.664 | 4.190 | 5.363 | 5.620 |
+| `array_push_4_onto_64` | **1.951** | 2.394 | 4.753 | 3.930 | n/a |
+| `array_map_64` | **3.811** | 6.149 | 4.757 | 4.874 | 4.683 |
+| `array_filter_64` | **3.797** | 5.091 | 4.137 | 4.162 | 4.532 |
+| `array_slice_32_of_128` | **1.467** | 4.607 | n/a | 3.647 | n/a |
+| `array_remove_index_64` | **1.655** | 1.953 | 3.765 | 3.576 | n/a |
+| `array_flatten_3lvl_64` | **2.027** | 13.521 | n/a | 10.249 | n/a |
+| `dict_merge_3x16_none` | **3.368** | 4.362 | 4.408 | 4.243 | n/a |
+| `dict_merge_deep_state` | **1.082** | 5.730 | n/a | 12.331 | n/a |
+| `dict_set_noop_sharing` | **0.332** | 3.526 | 15.619 | 12.447 | n/a |
+| `set_intersect_256x8` | **4.082** | 22.393 | n/a | 22.884 | n/a |
+| `equals_deep_state` | **5.574** | 8.067 | n/a | 8.116 | n/a |
 
 ### Interpreted (`lune` — Roblox Client) — ms (lower is better)
 
 | Workload | **Servare** | Sift | Cryo | Llama | TableUtil |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| `array_concat_3x32` | **4.999** | 13.581 | 15.394 | 16.405 | 8.668 |
-| `array_push_4_onto_64` | **3.188** | 3.232 | 14.874 | 7.781 | n/a |
-| `array_map_64` | **14.452** | 16.109 | 15.825 | 16.040 | 9.215 |
-| `array_filter_64` | **11.566** | 11.622 | 12.115 | 12.110 | 10.554 |
-| `array_slice_32_of_128` | **2.640** | 9.738 | n/a | 9.758 | n/a |
-| `array_remove_index_64` | **2.495** | 2.518 | 12.739 | 12.005 | n/a |
-| `array_flatten_3lvl_64` | **11.686** | 27.861 | n/a | 27.614 | n/a |
-| `dict_merge_3x16_none` | **6.109** | 8.587 | 8.116 | 8.294 | n/a |
-| `dict_merge_deep_state` | **2.541** | 14.536 | n/a | 29.880 | n/a |
-| `dict_set_noop_sharing` | **0.848** | 4.442 | 30.809 | 22.467 | n/a |
-| `set_intersect_256x8` | **9.307** | 85.737 | n/a | 86.894 | n/a |
-| `equals_deep_state` | **14.263** | 21.380 | n/a | 21.418 | n/a |
+| `array_concat_3x32` | **5.284** | 12.820 | 14.503 | 15.786 | 8.177 |
+| `array_push_4_onto_64` | **2.237** | 3.049 | 14.279 | 7.360 | n/a |
+| `array_map_64` | **12.457** | 14.884 | 14.589 | 14.682 | 8.270 |
+| `array_filter_64` | **10.700** | 10.792 | 11.140 | 11.238 | 9.707 |
+| `array_slice_32_of_128` | **2.446** | 9.115 | n/a | 9.037 | n/a |
+| `array_remove_index_64` | **2.472** | 2.380 | 11.675 | 11.221 | n/a |
+| `array_flatten_3lvl_64` | **11.007** | 26.318 | n/a | 25.867 | n/a |
+| `dict_merge_3x16_none` | **5.685** | 7.775 | 7.679 | 7.593 | n/a |
+| `dict_merge_deep_state` | **2.256** | 12.856 | n/a | 26.226 | n/a |
+| `dict_set_noop_sharing` | **0.764** | 4.021 | 25.356 | 19.712 | n/a |
+| `set_intersect_256x8` | **7.472** | 73.855 | n/a | 74.245 | n/a |
+| `equals_deep_state` | **13.120** | 19.165 | n/a | 19.353 | n/a |

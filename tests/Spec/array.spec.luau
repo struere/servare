@@ -35,6 +35,8 @@ end)
 test("push / unshift / pop / shift", function()
 	local base = table.freeze({ 1, 2, 3 })
 	eq(Array.push(base, 4, None, 5), { 1, 2, 3, 4, 5 })
+	eq(Array.push(base, 4, false, 6, 7), { 1, 2, 3, 4, false, 6, 7 })
+	eq(Array.push(base, nil, 4, None, 5), { 1, 2, 3, 4, 5 })
 	eq(Array.unshift(base, -1, None, 0), { -1, 0, 1, 2, 3 })
 	eq(Array.pop(base), { 1, 2 })
 	eq(Array.pop(base, 2), { 1 })
@@ -121,6 +123,13 @@ end)
 
 test("map / filter / reduce / reduceRight / count / every / some", function()
 	local nums = { 1, 2, 3, 4, 5 }
+	local calls = 0
+	eq(Array.map(nums, function(_, i)
+		calls += 1
+		assert(i == calls)
+		return if i == 1 then nil elseif i == 3 then None elseif i == 4 then false else i
+	end), { 2, false, 5 })
+	assert(calls == 5)
 	eq(
 		Array.map(nums, function(v, i)
 			if v % 2 == 0 then
