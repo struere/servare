@@ -2,7 +2,7 @@
 
 Servare is a standalone Roblox/Luau immutable collections library
 ([src/init.luau](../src/init.luau)) built for
-[Iterum](https://gitlab.com/adiont/iterum).
+[Struere](https://github.com/struere).
 
 Existing Luau table libraries (Cryo, Sift, Llama, TableUtil) either predate
 modern Luau C table primitives (`table.create`, `table.clone`, `table.move`,

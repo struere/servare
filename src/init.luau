@@ -1,7 +1,7 @@
 --!native
 --!optimize 2
 -- Servare: fast, strictly typed immutable collection utilities for Roblox/Luau.
--- https://gitlab.com/adiont/iterum/servare (MIT)
+-- https://github.com/struere/servare (MIT)
 --
 -- Design guarantees:
 --   * Immutability with structural sharing: copy-on-write mutators (`set`,

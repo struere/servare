@@ -4,10 +4,10 @@
 Roblox and Luau — a single-file, zero-dependency replacement for Cryo, Sift,
 Llama, and TableUtil.
 
-Part of [Iterum](https://gitlab.com/adiont/iterum), built alongside
-[Nuntiare](https://gitlab.com/adiont/iterum/nuntiare),
-[Purgare](https://gitlab.com/adiont/iterum/purgare), and
-[Celer](https://gitlab.com/adiont/iterum/celer).
+Part of [Struere](https://github.com/struere), built alongside
+[Nuntiare](https://github.com/struere/nuntiare),
+[Purgare](https://github.com/struere/purgare), and
+[Celer](https://github.com/struere/celer). · [Docs & benchmarks](https://struere.github.io/servare/)
 
 ## Quick start
 

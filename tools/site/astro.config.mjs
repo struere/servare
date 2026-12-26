@@ -1,8 +1,10 @@
 import { defineConfig } from 'astro/config';
 import starlight from '@astrojs/starlight';
+import { BASE_PATH, REPO_URL, SITE_ORIGIN } from './src/lib/site.mjs';
 
 export default defineConfig({
-	site: process.env.CI_PAGES_URL || 'https://adiont.gitlab.io/iterum/servare',
+	site: SITE_ORIGIN,
+	base: BASE_PATH,
 	outDir: '../../public',
 	integrations: [
 		starlight({
@@ -15,9 +17,9 @@ export default defineConfig({
 			favicon: '/favicon.svg',
 			social: [
 				{
-					icon: 'gitlab',
-					label: 'GitLab',
-					href: 'https://gitlab.com/adiont/iterum/servare',
+					icon: 'github',
+					label: 'GitHub',
+					href: REPO_URL,
 				},
 			],
 			customCss: [

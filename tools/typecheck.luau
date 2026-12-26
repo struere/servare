@@ -14,7 +14,7 @@ local Diagnostics = require("./lib/diagnostics")
 local Toolchain = require("./lib/toolchain")
 
 -- scripts/globalTypes.d.luau at the luau-lsp release tag. Update the hash with
--- the luau-lsp pin in rokit.toml and .gitlab-ci.yml.
+-- the luau-lsp pin in rokit.toml and .github/workflows/ci.yml.
 local DEFINITIONS_SHA256 = {
 	["1.70.1"] = "2857efa8245485f8c25c19c018ee1ef9b46afab4efd2ea70fc3257cd3faf7080",
 }

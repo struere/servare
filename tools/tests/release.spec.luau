@@ -69,10 +69,10 @@ assert(string.match(Toolchain.pinned("luau-lsp"), "^%d+%.%d+%.%d+$"), "luau-lsp 
 assert(not pcall(Toolchain.pinned, "absent-tool"), "an unpinned tool is refused")
 
 -- CI installs the same versions.
-local ci = fs.readFile(".gitlab-ci.yml")
+local ci = fs.readFile(".github/workflows/ci.yml")
 for variable, tool in { LUNE = "lune", DARKLUA = "darklua", ARGON = "argon", LUAU_LSP = "luau-lsp" } do
 	local version = string.match(ci, `\n%s*{variable}_VERSION: "([^"]+)"`)
-	assert(version == Toolchain.pinned(tool), `.gitlab-ci.yml {variable}_VERSION must match rokit.toml`)
+	assert(version == Toolchain.pinned(tool), `.github/workflows/ci.yml {variable}_VERSION must match rokit.toml`)
 end
 
 fs.removeDir(DIR)

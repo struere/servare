@@ -1,14 +1,16 @@
 #!/usr/bin/env node
 // Checks the built site (Astro outDir, `public/` in the repository root):
-// every expected page exists, and every internal link of every page points at a
-// file that exists and, when it has a #fragment, at an id that exists on it.
+// every expected page exists, and every internal link uses BASE_PATH and
+// resolves to an existing file and #fragment id.
 
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { BASE_PATH } from '../src/lib/site.mjs';
 
 const SITE_DIR = path.resolve(fileURLToPath(new URL('../', import.meta.url)));
 const PUBLIC_DIR = path.resolve(process.argv[2] ?? path.join(SITE_DIR, '../../public'));
+const BASE_PREFIX = BASE_PATH === '/' ? '' : BASE_PATH.replace(/\/+$/, '');
 
 const EXPECTED_ROUTES = [
 	'index.html',
@@ -70,9 +72,9 @@ function collectHrefs(body) {
 }
 
 function routeOf(rel) {
-	if (rel === 'index.html') return '/';
-	if (rel.endsWith('/index.html')) return `/${rel.slice(0, -'index.html'.length)}`;
-	return `/${rel}`;
+	if (rel === 'index.html') return `${BASE_PREFIX}/`;
+	if (rel.endsWith('/index.html')) return `${BASE_PREFIX}/${rel.slice(0, -'index.html'.length)}`;
+	return `${BASE_PREFIX}/${rel}`;
 }
 
 function main() {
@@ -118,9 +120,14 @@ function main() {
 			internalLinks++;
 
 			const pathname = safeDecode(url.pathname);
-			const clean = pathname.replace(/^\/+/, '');
+			if (BASE_PREFIX && pathname !== BASE_PREFIX && !pathname.startsWith(`${BASE_PREFIX}/`)) {
+				report(rel, href, `missing base prefix "${BASE_PREFIX}" (resolved to ${pathname})`);
+				continue;
+			}
+			const underBase = BASE_PREFIX ? pathname.slice(BASE_PREFIX.length) : pathname;
+			const clean = underBase.replace(/^\/+/, '');
 			let target = null;
-			if (pathname.endsWith('/')) {
+			if (underBase === '' || underBase.endsWith('/')) {
 				if (fileSet.has(`${clean}index.html`)) target = `${clean}index.html`;
 			} else if (fileSet.has(clean)) {
 				target = clean;
@@ -150,7 +157,7 @@ function main() {
 		}
 	}
 
-	const summary = `check-links: ${pages.size} pages, ${internalLinks} internal links, ${anchors} anchors: ${broken.length} broken`;
+	const summary = `check-links: ${pages.size} pages, ${internalLinks} internal links, ${anchors} anchors (base ${BASE_PATH}): ${broken.length} broken`;
 	if (broken.length) {
 		for (const b of broken) console.error(`  ${b.source} -> ${b.href} -> ${b.reason}`);
 		console.error(summary);

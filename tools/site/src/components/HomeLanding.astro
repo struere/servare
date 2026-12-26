@@ -1,5 +1,6 @@
 ---
 import { Code, TabItem, Tabs } from '@astrojs/starlight/components';
+import { withBase } from '../lib/site.mjs';
 import type { BenchMode, BenchmarksData, QuickStartData, RivalRow } from '../lib/types';
 
 interface Props {
@@ -8,7 +9,7 @@ interface Props {
 }
 
 const { data, quickstart } = Astro.props;
-const releases = `${data.repoUrl}/-/releases`;
+const releases = `${data.repoUrl}/releases`;
 
 function findRow(lib: string, mode: BenchMode, workload: string): RivalRow {
 	const found = data.rows.find((r) => r.lib === lib && r.mode === mode && r.workload === workload && r.status === 'ok');
@@ -102,12 +103,12 @@ const payload = {
 const share = (ms: number) => `--w:${((ms / scale) * 100).toFixed(2)}%`;
 
 const guides = [
-	{ href: '/getting-started/', title: 'Getting started', text: 'Install the single module and build immutable state updates.' },
-	{ href: '/api/', title: 'API reference', text: 'Every top-level, Array/List, Dictionary/Dict, deep path, and Set helper.' },
-	{ href: '/migrating/', title: 'Migrating', text: 'Side-by-side equivalents from Cryo, Sift, Llama, and TableUtil.' },
-	{ href: '/benchmarks/', title: 'Benchmarks', text: 'Interactive 5-way timings in @native and Interpreted Luau across 12 workloads.' },
-	{ href: '/design/', title: 'Design', text: 'Copy-on-write sharing, C table.move fast paths, O(min) sets, and cycle safety.' },
-	{ href: '/changelog/', title: 'Changelog', text: 'What changed in each release.' },
+	{ href: withBase('/getting-started/'), title: 'Getting started', text: 'Install the single module and build immutable state updates.' },
+	{ href: withBase('/api/'), title: 'API reference', text: 'Every top-level, Array/List, Dictionary/Dict, deep path, and Set helper.' },
+	{ href: withBase('/migrating/'), title: 'Migrating', text: 'Side-by-side equivalents from Cryo, Sift, Llama, and TableUtil.' },
+	{ href: withBase('/benchmarks/'), title: 'Benchmarks', text: 'Interactive 5-way timings in @native and Interpreted Luau across 12 workloads.' },
+	{ href: withBase('/design/'), title: 'Design', text: 'Copy-on-write sharing, C table.move fast paths, O(min) sets, and cycle safety.' },
+	{ href: withBase('/changelog/'), title: 'Changelog', text: 'What changed in each release.' },
 ];
 ---
 
@@ -121,9 +122,9 @@ const guides = [
 				structural sharing with native Luau C fast paths, deep path operations, and cycle-safe equality.
 			</p>
 			<div class="actions">
-				<a class="action primary" href="/getting-started/">Get started</a>
-				<a class="action" href="/benchmarks/">Explore benchmarks</a>
-				<a class="action plain" href="/api/">API reference</a>
+				<a class="action primary" href={withBase("/getting-started/")}>Get started</a>
+				<a class="action" href={withBase("/benchmarks/")}>Explore benchmarks</a>
+				<a class="action plain" href={withBase("/api/")}>API reference</a>
 			</div>
 			<dl class="readings">
 				{
@@ -240,7 +241,7 @@ const guides = [
 				<span><i class="cx-c1"></i>Servare</span>
 				<span><i class="cx-compare"></i>Fastest other library</span>
 			</div>
-			<p><a href="/benchmarks/">Explore all 12 workloads</a></p>
+			<p><a href={withBase("/benchmarks/")}>Explore all 12 workloads</a></p>
 			<p class="sr-only" role="status" data-home-status></p>
 		</div>
 		<div class="snapshot cx">
@@ -287,7 +288,7 @@ const guides = [
 				<div class="rail-head not-content">
 					<h2 id="home-new">What's in v{data.version}</h2>
 					<p>
-						<a href="/changelog/">Read the full changelog</a>
+						<a href={withBase("/changelog/")}>Read the full changelog</a>
 					</p>
 				</div>
 				<div class="whats-new">

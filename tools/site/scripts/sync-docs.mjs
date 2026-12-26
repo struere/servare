@@ -7,12 +7,12 @@
 import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { REPO_URL, withBase } from '../src/lib/site.mjs';
 
 const SITE_DIR = path.resolve(fileURLToPath(new URL('../', import.meta.url)));
 const ROOT = path.resolve(SITE_DIR, '../..');
-const REPO_URL = 'https://gitlab.com/adiont/iterum/servare';
-const BLOB_URL = `${REPO_URL}/-/blob/main/`;
-const TREE_URL = `${REPO_URL}/-/tree/main/`;
+const BLOB_URL = `${REPO_URL}/blob/main/`;
+const TREE_URL = `${REPO_URL}/tree/main/`;
 const VERBOSE = process.argv.includes('--verbose');
 
 function fail(message) {
@@ -199,7 +199,7 @@ function rewriteTarget(raw, ctx) {
 		if (anchor) {
 			assert(slugsOfFile(ctx.srcFile).has(anchor), `${ctx.srcFile}: link "${raw}" points at a heading that does not exist`);
 		}
-		return ctx.anchorBase ? `${ctx.anchorBase}${raw}` : raw;
+		return ctx.anchorBase ? `${withBase(ctx.anchorBase)}${raw}` : raw;
 	}
 
 	const hash = raw.indexOf('#');
@@ -216,7 +216,7 @@ function rewriteTarget(raw, ctx) {
 	const route = SITE_ROUTES[resolved];
 	if (route) {
 		if (anchor) assert(slugsOfFile(resolved).has(anchor), `${ctx.srcFile}: link "${raw}" points at "#${anchor}", which is not a heading of ${resolved}`);
-		return anchor ? `${route}#${anchor}` : route;
+		return anchor ? `${withBase(route)}#${anchor}` : withBase(route);
 	}
 
 	const isDir = statSync(abs).isDirectory();
@@ -447,7 +447,7 @@ function buildBenchmarks(version) {
 		downloads: [
 			{
 				filename: 'rivals.csv',
-				href: '/data/rivals.csv',
+				href: withBase('/data/rivals.csv'),
 				label: '5-way immutable collection benchmark (native + interpreted)',
 				description: `Median, mean, min, and max milliseconds across 12 workloads for Servare, Sift, Cryo, Llama, and TableUtil (P-core pinned, ${meta.date}).`,
 				rows: rawRows.length,
@@ -548,7 +548,7 @@ function main() {
 		'## Installing\n\n' + transform(installBody, { srcFile: 'README.md' }),
 		'\n## Quick start\n\n' + transform(quickStartBody, { srcFile: 'README.md' }),
 		'\n## Why Servare\n\n' + transform(whyBody, { srcFile: 'README.md' }),
-		'\n## Next steps\n\n- Read [the API reference](/api/) for every top-level, `Array`, `Dictionary`, and `Set` helper.\n- Moving from Cryo, Sift, Llama, or TableUtil? See [the migration guide](/migrating/).\n- Curious how it is built? Read [the design notes](/design/) or [explore the benchmarks](/benchmarks/).',
+		`\n## Next steps\n\n- Read [the API reference](${withBase('/api/')}) for every top-level, \`Array\`, \`Dictionary\`, and \`Set\` helper.\n- Moving from Cryo, Sift, Llama, or TableUtil? See [the migration guide](${withBase('/migrating/')}).\n- Curious how it is built? Read [the design notes](${withBase('/design/')}) or [explore the benchmarks](${withBase('/benchmarks/')}).`,
 	].join('\n');
 	writeOut(path.join(SITE_DIR, 'src/content/docs/getting-started.md'), gettingStartedMd);
 
