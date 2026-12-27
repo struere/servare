@@ -23,21 +23,19 @@ export default defineConfig({
 				},
 			],
 			customCss: [
-				'@fontsource/ibm-plex-sans/400.css',
-				'@fontsource/ibm-plex-sans/500.css',
-				'@fontsource/ibm-plex-sans/600.css',
-				'@fontsource/ibm-plex-sans/700.css',
-				'@fontsource/ibm-plex-mono/400.css',
-				'@fontsource/ibm-plex-mono/500.css',
-				'@fontsource/ibm-plex-mono/600.css',
+				'@fontsource-variable/geist',
+				'@fontsource-variable/geist-mono',
 				'./src/styles/custom.css',
 			],
 			expressiveCode: {
 				themes: ['github-dark-default', 'github-light-default'],
 				useStarlightUiThemeColors: true,
 				styleOverrides: {
-					borderRadius: '0.5rem',
-					codeFontFamily: "'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace",
+					borderRadius: '0.625rem',
+					borderWidth: '1px',
+					codeFontFamily: "'Geist Mono Variable', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace",
+					codeFontSize: '0.84375rem',
+					codeLineHeight: '1.6',
 				},
 			},
 			markdown: {
