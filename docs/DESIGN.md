@@ -21,10 +21,12 @@ loops in a single zero-dependency file.
   actually changes anything before cloning. When unchanged, they return the
   original table reference directly — zero allocations and immediate `==`
   short-circuiting in React/Roact/Flux/Reflex selectors.
-- `Dictionary.mergeDeep` tracks an `owned` set of freshly cloned tables and
-  clones nested tables strictly on write. Untouched sibling branches stay
-  structurally shared with the base state instead of deep-cloning the entire
-  tree (delivering **5.3× over Sift** and **11.4× over Llama** in native mode).
+- `Dictionary.mergeDeep` scans the first dictionary for nested `None` values.
+  It copies affected paths back to the root, preserving shared children and
+  cycles during cleanup. The initial scan costs O(nodes + edges). A weak-key
+  cache skips repeat scans only for marker-free graphs where every table is
+  frozen and has no metatable. Later patches clone branches on write.
+  The deep merge benchmark reuses a fully frozen base after warmup.
 - `Dictionary.setIn`, `updateIn`, and `deleteIn` recurse down only the path
   segments, unwinding without cloning if the leaf was unchanged.
 
@@ -89,6 +91,10 @@ performance cores via [benchmarks/pinned.ps1](../benchmarks/pinned.ps1)
 (`0x5555`), alternating library order, median of 11 rounds, verifying exact
 output checksums on every workload.
 
+The 27 December 2026 rerun of `dict_merge_deep_state` measures repeated
+merges after warmup on the same fully frozen base. It excludes the initial
+scan and does not measure mutable inputs. Other rows are from 26 December.
+
 ### Native (`--!native`, `luneblox` — Roblox Server) — ms (lower is better)
 
 | Workload | **Servare** | Sift | Cryo | Llama | TableUtil |
@@ -101,7 +107,7 @@ output checksums on every workload.
 | `array_remove_index_64` | **1.655** | 1.953 | 3.765 | 3.576 | n/a |
 | `array_flatten_3lvl_64` | **2.027** | 13.521 | n/a | 10.249 | n/a |
 | `dict_merge_3x16_none` | **3.368** | 4.362 | 4.408 | 4.243 | n/a |
-| `dict_merge_deep_state` | **1.082** | 5.730 | n/a | 12.331 | n/a |
+| `dict_merge_deep_state` | **1.580** | 9.391 | n/a | 19.676 | n/a |
 | `dict_set_noop_sharing` | **0.332** | 3.526 | 15.619 | 12.447 | n/a |
 | `set_intersect_256x8` | **4.082** | 22.393 | n/a | 22.884 | n/a |
 | `equals_deep_state` | **5.574** | 8.067 | n/a | 8.116 | n/a |
@@ -118,7 +124,7 @@ output checksums on every workload.
 | `array_remove_index_64` | **2.472** | 2.380 | 11.675 | 11.221 | n/a |
 | `array_flatten_3lvl_64` | **11.007** | 26.318 | n/a | 25.867 | n/a |
 | `dict_merge_3x16_none` | **5.685** | 7.775 | 7.679 | 7.593 | n/a |
-| `dict_merge_deep_state` | **2.256** | 12.856 | n/a | 26.226 | n/a |
+| `dict_merge_deep_state` | **2.991** | 19.126 | n/a | 38.367 | n/a |
 | `dict_set_noop_sharing` | **0.764** | 4.021 | 25.356 | 19.712 | n/a |
 | `set_intersect_256x8` | **7.472** | 73.855 | n/a | 74.245 | n/a |
 | `equals_deep_state` | **13.120** | 19.165 | n/a | 19.353 | n/a |

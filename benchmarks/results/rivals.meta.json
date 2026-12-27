@@ -1,6 +1,7 @@
 {
   "version": "0.1.0",
   "date": "26 December 2026",
+  "workloadDates": { "dict_merge_deep_state": "27 December 2026" },
   "lune": "0.10.4",
   "luneblox": "0.10.13"
 }

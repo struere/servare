@@ -81,8 +81,8 @@ performance, ergonomics, or safety gaps:
 - **Copy-on-write deep paths & `mergeDeep`.** Built-in `getIn`, `hasIn`,
   `setIn`, `updateIn`, and `deleteIn` clone only the modified spine while
   leaving sibling subtrees shared. `Dictionary.mergeDeep` preserves untouched
-  subtrees instead of deep-cloning the entire state tree (**5.3× faster than
-  Sift**, **11.4× faster than Llama**).
+  subtrees and removes nested `None` markers even in the first dictionary.
+  Fully frozen, marker-free states can skip repeated scans.
 - **Native Luau C fast paths.** Uses `table.create`, `table.move`,
   `table.clone`, `table.find`, and `select("#", ...)` everywhere (zero
   `{ ... }` vararg table allocations), single-buffer `Array.flatten` (**6.7×

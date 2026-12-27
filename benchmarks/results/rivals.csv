@@ -39,10 +39,10 @@ Sift,interpreted,dict_merge_3x16_none,11,7.775,7.756,7.510,8.095,ok
 Cryo,interpreted,dict_merge_3x16_none,11,7.679,7.756,7.334,8.300,ok
 Llama,interpreted,dict_merge_3x16_none,11,7.593,7.599,7.473,7.701,ok
 TableUtil,interpreted,dict_merge_3x16_none,11,,,,,skip
-Servare,interpreted,dict_merge_deep_state,11,2.256,2.264,2.215,2.364,ok
-Sift,interpreted,dict_merge_deep_state,11,12.856,12.853,12.591,13.183,ok
+Servare,interpreted,dict_merge_deep_state,11,2.991,3.124,2.837,3.909,ok
+Sift,interpreted,dict_merge_deep_state,11,19.126,19.324,17.734,23.817,ok
 Cryo,interpreted,dict_merge_deep_state,11,,,,,skip
-Llama,interpreted,dict_merge_deep_state,11,26.226,26.283,25.797,26.903,ok
+Llama,interpreted,dict_merge_deep_state,11,38.367,39.366,36.617,44.721,ok
 TableUtil,interpreted,dict_merge_deep_state,11,,,,,skip
 Servare,interpreted,dict_set_noop_sharing,11,0.764,0.763,0.732,0.800,ok
 Sift,interpreted,dict_set_noop_sharing,11,4.021,3.350,1.803,4.409,ok
@@ -99,10 +99,10 @@ Sift,native,dict_merge_3x16_none,11,4.362,4.770,4.200,5.913,ok
 Cryo,native,dict_merge_3x16_none,11,4.408,4.452,4.284,4.809,ok
 Llama,native,dict_merge_3x16_none,11,4.243,4.287,4.187,4.485,ok
 TableUtil,native,dict_merge_3x16_none,11,,,,,skip
-Servare,native,dict_merge_deep_state,11,1.082,1.092,1.055,1.149,ok
-Sift,native,dict_merge_deep_state,11,5.730,5.779,5.560,6.110,ok
+Servare,native,dict_merge_deep_state,11,1.580,1.647,1.356,2.015,ok
+Sift,native,dict_merge_deep_state,11,9.391,9.435,8.333,10.897,ok
 Cryo,native,dict_merge_deep_state,11,,,,,skip
-Llama,native,dict_merge_deep_state,11,12.331,12.386,12.217,12.973,ok
+Llama,native,dict_merge_deep_state,11,19.676,19.786,17.561,23.263,ok
 TableUtil,native,dict_merge_deep_state,11,,,,,skip
 Servare,native,dict_set_noop_sharing,11,0.332,0.333,0.317,0.360,ok
 Sift,native,dict_set_noop_sharing,11,3.526,3.159,2.019,4.216,ok

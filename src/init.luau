@@ -1275,6 +1275,67 @@ local function mergeDeepInto(target: { [any]: any }, patch: { [any]: any }, owne
 	end
 end
 
+-- Only copy paths containing deletion markers. Walk backwards from those
+-- markers so shared children and cycles all point at the same cleaned copy.
+local cleanFrozenBases = setmetatable({}, { __mode = "k" })
+local function cleanBase(base: any): any
+	if cleanFrozenBases[base] then
+		return table.clone(base)
+	end
+	local cacheable = true
+	local parents = { [base] = {} }
+	local nodes = { base }
+	local copies = { [base] = table.clone(base) }
+	local dirty = { base }
+	local i = 1
+	while i <= #nodes do
+		local node = nodes[i]
+		if not table.isfrozen(node) or getmetatable(node) ~= nil then
+			cacheable = false
+		end
+		for _, value in node do
+			if value == None then
+				cacheable = false
+				if not copies[node] then
+					copies[node] = table.clone(node)
+					table.insert(dirty, node)
+				end
+			elseif type(value) == "table" then
+				if not parents[value] then
+					parents[value] = {}
+					table.insert(nodes, value)
+				end
+				table.insert(parents[value], node)
+			end
+		end
+		i += 1
+	end
+	if cacheable then
+		cleanFrozenBases[base] = true
+	end
+	i = 1
+	while i <= #dirty do
+		local node = dirty[i]
+		for _, parent in parents[node] do
+			if not copies[parent] then
+				copies[parent] = table.clone(parent)
+				table.insert(dirty, parent)
+			end
+		end
+		i += 1
+	end
+	for node, copy in copies do
+		for key, value in node do
+			if value == None then
+				copy[key] = nil
+			elseif type(value) == "table" and copies[value] then
+				copy[key] = copies[value]
+			end
+		end
+	end
+	return copies[base]
+end
+
 function Dictionary.mergeDeep(...: any): { [any]: any }
 	local argc = select("#", ...)
 	local out: { [any]: any }? = nil
@@ -1283,13 +1344,8 @@ function Dictionary.mergeDeep(...: any): { [any]: any }
 		local dict = select(i, ...)
 		if type(dict) == "table" then
 			if out == nil then
-				out = table.clone(dict)
+				out = cleanBase(dict)
 				owned = { [out] = true }
-				for k, v in out :: any do
-					if v == None then
-						(out :: any)[k] = nil
-					end
-				end
 			else
 				mergeDeepInto(out :: any, dict, owned :: any)
 			end

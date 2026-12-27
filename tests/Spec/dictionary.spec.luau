@@ -42,6 +42,26 @@ test("merge / join with None deletion and nil args", function()
 	eq(Dict.merge(), {})
 end)
 
+test("mergeDeep cleans the first dictionary without mutating shared branches", function()
+	local clean = table.freeze({ keep = 1 })
+	local child: any = { remove = None, clean = clean }
+	child.self = child
+	table.freeze(child)
+	local base = table.freeze({ a = child, b = child, clean = clean, remove = None })
+	local out = Dict.mergeDeep(nil, base, { extra = true })
+	assert(out.remove == nil and out.a.remove == nil and child.remove == None)
+	assert(out.a == out.b and out.a.self == out.a)
+	assert(out.clean == clean and out.a.clean == clean and out.extra)
+end)
+
+test("mergeDeep rescans mutable descendants of a frozen root", function()
+	local child = { x = 1 }
+	local root = table.freeze({ child = child })
+	assert(Dict.mergeDeep(root).child == child)
+	child.x = None
+	assert(Dict.mergeDeep(root).child.x == nil and child.x == None)
+end)
+
 test("mergeDeep preserves frozen inputs, strips None, and shares untouched branches", function()
 	local untouched = table.freeze({ hp = 100, mp = 50 })
 	local ui = table.freeze({ open = false, tab = "home", legacy = true })
