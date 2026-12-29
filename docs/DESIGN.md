@@ -84,6 +84,19 @@ Three alternating 11-round comparisons against the previous source showed
 Native differences ranged from under 1% to 3%. Separate five-way runs
 varied more, even on unchanged operations.
 
+### Native code and hardening notes (December 2026)
+- `luau-compile` (`x64_ms` and `a64`, `-O2`) compiles all 114 functions with 0 skipped
+  functions, 0 regalloc errors, and 0 lowering errors. `[top level]` is 61 KB on `x64_ms`
+  (51 KB on `a64`), linear in the 111 exported/helper closures; full load+compile takes
+  ~11.3 ms native and ~2.8 ms interpreted.
+- `tools/lib/native.luau` checks the `--!native` / `--!optimize 2` header and verifies
+  `Array.flatten` runs at least 2.0× faster natively (measured 5.5× paired). Other
+  workloads are allocation/call-heavy (1.3–3.5×) and are not gated to avoid flakiness.
+- **Rejected experiments** (paired 11-round alternating runs, pinned P-cores):
+  switching `Array.filter`, `Array.map`, and `Array.flatten` from numeric `for i = 1, n`
+  to generic `for i, v in list` gained 2.8–9.5% interpreted but lost **10–35% natively**
+  (`0.777×`, `0.743×`, `0.909×`), so numeric loops were kept.
+
 ## 5-Way Benchmark Results
 
 Measured with [benchmarks/bench.luau](../benchmarks/bench.luau) pinned to

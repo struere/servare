@@ -563,7 +563,7 @@ end
 function Array.set(list: { any }, index: number, value: any): { any }
 	local n = #list
 	local i = resolveIndex(n, index)
-	if i < 1 then
+	if not (i >= 1) then
 		error("Servare.Array.set: index out of bounds", 2)
 	end
 	if value == None then
@@ -580,7 +580,7 @@ end
 function Array.update(list: { any }, index: number, updater: (any, number) -> any, fallback: ((number) -> any)?): { any }
 	local n = #list
 	local i = resolveIndex(n, index)
-	if i < 1 then
+	if not (i >= 1) then
 		error("Servare.Array.update: index out of bounds", 2)
 	end
 	local existing = list[i]
@@ -606,7 +606,7 @@ end
 function Array.removeIndex(list: { any }, index: number): { any }
 	local n = #list
 	local i = resolveIndex(n, index)
-	if i < 1 or i > n then
+	if not (i >= 1 and i <= n) then
 		return list
 	end
 	if n == 1 then
@@ -994,7 +994,13 @@ function Array.range(start: number, stop: number?, step: number?): { number }
 	if (delta > 0 and from > to) or (delta < 0 and from < to) then
 		return {}
 	end
+	if delta ~= delta or delta == math.huge or delta == -math.huge then
+		error("Servare.Array.range: step must be finite", 2)
+	end
 	local count = math.floor((to - from) / delta) + 1
+	if count ~= count or count == math.huge then
+		error("Servare.Array.range: range is not finite", 2)
+	end
 	local out = table.create(count)
 	for i = 1, count do
 		out[i] = from + (i - 1) * delta
@@ -1236,14 +1242,15 @@ local function copyDeepStripNone(t: any, seen: { [any]: any }?): any
 	end
 	local clone = table.clone(t)
 	local map = seen
+	if map ~= nil then
+		map[t] = clone
+	end
 	for k, v in clone do
 		if v == None then
 			clone[k] = nil
 		elseif type(v) == "table" then
 			if map == nil then
 				map = { [t] = clone }
-			else
-				map[t] = clone
 			end
 			clone[k] = copyDeepStripNone(v, map)
 		end

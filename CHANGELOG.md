@@ -5,6 +5,8 @@ All notable changes to Servare are documented in this file.
 ## Unreleased
 
 - Accelerated four-value pushes and dense maps. Added tests for omissions, false values and callback order. Refreshed all five-library medians.
+- Rejected `NaN` indices in `Array.set` / `Array.update` / `Array.removeIndex`, and steps or limits in `Array.range` that give no finite sequence. Preserved nested DAG identity inside `Dictionary.mergeDeep` patches (`copyDeepStripNone`).
+- Added a `Native.check` release-gate step verifying `--!native` / `--!optimize 2` and a ≥2.0× native speedup for `Array.flatten` (measured ~5.5×). Added `tests/Spec/hardening.spec.luau` covering R2 caller-line errors, cycles past depth 8, DAG identity, and structural sharing.
 
 ## 0.1.0 — 2026-12-25
 

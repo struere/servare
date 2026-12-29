@@ -32,7 +32,7 @@ original table reference untouched when no change occurs.
 - **`at(list, index)` / `get(list, index)`** — Returns element at `index` (supports negative indices) or `nil`.
 - **`first(list)` / `last(list)`** — Returns `list[1]` or `list[#list]`.
 - **`create(count, value)`** — Pre-sized array of `count` copies of `value` (`{}` if `count <= 0`, `nil`, or `None`).
-- **`range(start, stop?, step?)`** — Pre-sized numeric sequence. With one argument returns `1..start`; infers `step = -1` when `start > stop`. Throws if `step == 0`.
+- **`range(start, stop?, step?)`** — Pre-sized numeric sequence. With one argument returns `1..start`; infers `step = -1` when `start > stop`. Throws if `step == 0`, or if the step or the length of the sequence is not finite.
 - **`copy(list)` / `copyDeep(list)` / `freeze(list)` / `freezeDeep(list)`** — Shallow/deep copy and freeze.
 - **`equals(a, b)` / `equalsDeep(a, b)`** — Array equality (`#a == #b` and `1..n` comparison).
 
