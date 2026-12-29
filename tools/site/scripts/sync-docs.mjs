@@ -391,7 +391,8 @@ const LIBRARIES = [
 
 function buildBenchmarks(version) {
 	const meta = JSON.parse(readText('benchmarks/results/rivals.meta.json'));
-	assert(meta.version === version, `rivals.meta.json version (${meta.version}) does not match src/init.luau (${version})`);
+	// The version that was measured, which can be older than the release.
+	assert(/^\d+\.\d+\.\d+$/.test(meta.version), `rivals.meta.json: version "${meta.version}" is not x.y.z`);
 
 	const csvRel = 'benchmarks/results/rivals.csv';
 	const csvText = readText(csvRel);
@@ -436,6 +437,7 @@ function buildBenchmarks(version) {
 
 	return {
 		version,
+		measuredVersion: meta.version,
 		repoUrl: REPO_URL,
 		date: meta.date,
 		lune: meta.lune,
@@ -580,7 +582,7 @@ function main() {
 		"import CsvDownloads from '../../components/CsvDownloads.astro';",
 		"import benchmarks from '../../data/benchmarks.json';",
 		'',
-		`Measured on ${benchmarks.date} for Servare v${version}, pinned to performance cores over ${benchmarks.rounds} alternating rounds in both \`@native\` (luneblox ${benchmarks.luneblox}, Roblox Server) and Interpreted (lune ${benchmarks.lune}, Roblox Client) Luau.`,
+		`Measured on ${benchmarks.date} for Servare v${benchmarks.measuredVersion}, pinned to performance cores over ${benchmarks.rounds} alternating rounds in both \`@native\` (luneblox ${benchmarks.luneblox}, Roblox Server) and Interpreted (lune ${benchmarks.lune}, Roblox Client) Luau.`,
 		'',
 		'Every workload checks an exact output checksum across all libraries. Servare runs with cycle-safe `equalsDeep`, copy-on-write `mergeDeep`, and `Servare.None` deletion support.',
 		'',

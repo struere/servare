@@ -10,7 +10,7 @@ are frozen tables exported from [src/init.luau](../src/init.luau).
 
 | Symbol | Signature | Description |
 | --- | --- | --- |
-| `VERSION` | `string` | Semantic version (`"0.1.0"`). |
+| `VERSION` | `string` | Semantic version (`"0.1.1"`). |
 | `None` | `Servare.None` | Unique frozen sentinel (`tostring` = `"Servare.None"`) for explicit key deletion and element omission. |
 | `isNone` | `(value: unknown) -> boolean` | Returns `true` iff `value == Servare.None`. |
 | `isEmpty` | `(t: { [any]: any }) -> boolean` | O(1) emptiness check (`next(t) == nil`). |

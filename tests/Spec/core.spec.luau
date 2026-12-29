@@ -11,7 +11,7 @@ local function test(name: string, fn: () -> ())
 end
 
 test("VERSION and frozen namespaces", function()
-	assert(Servare.VERSION == "0.1.0")
+	assert(Servare.VERSION == "0.1.1")
 	assert(table.isfrozen(Servare))
 	assert(table.isfrozen(Servare.Array))
 	assert(table.isfrozen(Servare.Dictionary))

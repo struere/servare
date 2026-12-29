@@ -2154,7 +2154,7 @@ table.freeze(Dictionary)
 table.freeze(Set)
 
 local Servare = table.freeze({
-	VERSION = "0.1.0",
+	VERSION = "0.1.1",
 	None = None,
 	isNone = isNone,
 	isEmpty = isEmpty,
