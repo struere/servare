@@ -84,7 +84,7 @@ Three alternating 11-round comparisons against the previous source showed
 Native differences ranged from under 1% to 3%. Separate five-way runs
 varied more, even on unchanged operations.
 
-### Native code and hardening notes (December 2026)
+### Compiled code and hardening notes (December 2026)
 - `luau-compile` (`x64_ms` and `a64`, `-O2`) compiles all 114 functions with 0 skipped
   functions, 0 regalloc errors, and 0 lowering errors. `[top level]` is 61 KB on `x64_ms`
   (51 KB on `a64`), linear in the 111 exported/helper closures; full load+compile takes
