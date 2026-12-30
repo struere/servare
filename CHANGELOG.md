@@ -2,6 +2,17 @@
 
 All notable changes to Servare are documented in this file.
 
+## Unreleased
+
+- `Dictionary.mergeDeep` looks for `None` markers in the first dictionary before it records any
+  parents or copies. Mutable first dictionaries without markers merge 1.36 times as fast
+  interpreted and 1.46 times native. One that does hold markers takes about 1.2 times as long, and
+  frozen ones already remembered as clean are unchanged (Apple M1, Lune 0.11.2, median of 3 processes).
+- `Dictionary.equals` and `Set.equals` count the second table's keys instead of looking each one up,
+  when neither table has a metatable: 1.33 and 1.41 times as fast native, 1.08 and 1.01 times
+  interpreted.
+- `Set.intersection` of three or more sets is 1.10 times as fast native and 1.03 times interpreted.
+
 ## 0.1.1 — 2026-12-29
 
 - Accelerated four-value pushes and dense maps. Added tests for omissions, false values and callback order. Refreshed all five-library medians.

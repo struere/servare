@@ -175,10 +175,19 @@ local function equalsShallow(a: any, b: any): boolean
 	if type(a) ~= "table" or type(b) ~= "table" then
 		return false
 	end
+	local extra = 0
 	for k, v in a do
 		if b[k] ~= v then
 			return false
 		end
+		extra -= 1
+	end
+	if getmetatable(a) == nil and getmetatable(b) == nil then
+		-- `b` holds every key of `a`, so any other key makes it larger.
+		for _ in b do
+			extra += 1
+		end
+		return extra == 0
 	end
 	for k in b do
 		if a[k] == nil then
@@ -1285,8 +1294,39 @@ end
 -- Only copy paths containing deletion markers. Walk backwards from those
 -- markers so shared children and cycles all point at the same cleaned copy.
 local cleanFrozenBases = setmetatable({}, { __mode = "k" })
+
+-- Whether any table reachable from `base` holds a deletion marker, or `base` itself,
+-- which a copy has to redirect. Most bases need neither, and finding that out takes no
+-- record of parents or copies.
+local function needsCleaning(base: any): boolean
+	local cacheable = true
+	local seen = { [base] = true }
+	local nodes = { base }
+	local count, i = 1, 1
+	while i <= count do
+		local node = nodes[i]
+		if not table.isfrozen(node) or getmetatable(node) ~= nil then
+			cacheable = false
+		end
+		for _, value in node do
+			if value == None or value == base then
+				return true
+			elseif type(value) == "table" and not seen[value] then
+				seen[value] = true
+				count += 1
+				nodes[count] = value
+			end
+		end
+		i += 1
+	end
+	if cacheable then
+		cleanFrozenBases[base] = true
+	end
+	return false
+end
+
 local function cleanBase(base: any): any
-	if cleanFrozenBases[base] then
+	if cleanFrozenBases[base] or not needsCleaning(base) then
 		return table.clone(base)
 	end
 	local cacheable = true
@@ -1814,11 +1854,12 @@ function Set.intersection(...: { [any]: boolean }): { [any]: boolean }
 		return out
 	end
 	-- Pick the smallest set to drive iteration: O(min(|S_i|)) instead of O(|S_1|).
+	local sets = { ... }
 	local smallest: { [any]: boolean }? = nil
 	local smallestCount = math.huge
 	local smallestIdx = 0
 	for i = 1, argc do
-		local s = select(i, ...)
+		local s: any = sets[i]
 		if type(s) ~= "table" then
 			return {}
 		end
@@ -1842,7 +1883,7 @@ function Set.intersection(...: { [any]: boolean }): { [any]: boolean }
 	for k in smallest :: any do
 		local present = true
 		for i = 1, argc do
-			if i ~= smallestIdx and not select(i, ...)[k] then
+			if i ~= smallestIdx and not sets[i][k] then
 				present = false
 				break
 			end
@@ -1893,10 +1934,20 @@ function Set.equals(a: { [any]: boolean }, b: { [any]: boolean }): boolean
 	if type(a) ~= "table" or type(b) ~= "table" then
 		return false
 	end
-	for k in a do
-		if not b[k] then
+	local plain = getmetatable(a :: any) == nil and getmetatable(b :: any) == nil
+	local extra = 0
+	for k, present in a do
+		if not b[k] or (plain and not present) then
 			return false
 		end
+		extra -= 1
+	end
+	if plain then
+		-- `b` holds every key of `a`, so any other key makes it larger.
+		for _ in b do
+			extra += 1
+		end
+		return extra == 0
 	end
 	for k in b do
 		if not a[k] then

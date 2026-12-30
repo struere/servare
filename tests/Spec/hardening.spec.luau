@@ -123,4 +123,31 @@ test("NaN, deep cycles, and aliasing/structural sharing edge cases", function()
 	assert(Servare.List == Servare.Array and Servare.Dict == Servare.Dictionary)
 end)
 
+test("equality counts keys only where that is safe", function()
+	assert(not Dict.equals({ a = 1 }, { a = 1, b = 2 }) and not Dict.equals({ a = 1, b = 2 }, { a = 1 }))
+	assert(not Dict.equals({ a = 0 / 0 }, { a = 0 / 0 }))
+	-- `b` answers for "a" through __index and holds another key, so the sizes match.
+	local proxy = setmetatable({ z = 1 }, { __index = { a = 1 } }) :: any
+	assert(not Dict.equals({ a = 1 }, proxy) and not Set.equals({ a = true }, proxy))
+	assert(not Set.equals({ a = true }, { a = true, b = true }))
+	-- A false member is absent.
+	assert(not Set.equals({ a = false } :: any, { a = true }))
+	assert(not Set.equals({ a = true }, { a = false } :: any))
+end)
+
+test("mergeDeep strips markers it finds late in a mutable base", function()
+	local shared = { deep = { gone = None, keep = 1 } }
+	local base: any = { first = { x = 1 }, a = shared, b = shared }
+	base.self = base
+	local merged: any = Dict.mergeDeep(base, { first = { y = 2 } })
+	assert(merged.a.deep.gone == nil and merged.a.deep.keep == 1 and merged.a == merged.b)
+	assert(merged.first.x == 1 and merged.first.y == 2 and base.first.y == nil)
+	assert(shared.deep.gone == None, "the input is untouched")
+	-- Without a marker, a base that holds itself still has to hold the copy afterwards.
+	local cyclic: any = { x = 1 }
+	cyclic.self = cyclic
+	local copied: any = Dict.mergeDeep(cyclic, { y = 2 })
+	assert(copied.self == copied and copied ~= cyclic and cyclic.y == nil)
+end)
+
 print("hardening.spec.luau passed")

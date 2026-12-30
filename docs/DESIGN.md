@@ -92,6 +92,8 @@ varied more, even on unchanged operations.
 - `tools/lib/native.luau` checks the `--!native` / `--!optimize 2` header and verifies
   `Array.flatten` runs at least 2.0× faster natively (measured 5.5× paired). Other
   workloads are allocation/call-heavy (1.3–3.5×) and are not gated to avoid flakiness.
+- **Rejected on ARM64:** packing the arguments of `Array.zip` into a table. 0-3% faster on 3 x 64
+  items and 9-13% slower on 2 x 2.
 - **Rejected experiments** (paired 11-round alternating runs, pinned P-cores):
   switching `Array.filter`, `Array.map`, and `Array.flatten` from numeric `for i = 1, n`
   to generic `for i, v in list` gained 2.8–9.5% interpreted but lost **10–35% natively**
