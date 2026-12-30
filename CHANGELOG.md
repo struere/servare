@@ -13,6 +13,15 @@ All notable changes to Servare are documented here.
   interpreted.
 - `Set.intersection` of three or more sets is 1.10 times as fast native and 1.03 times interpreted.
 
+- Fixed `equalsDeep` and `freezeDeep` taking exponential time on trees whose nodes link back to their
+  parent. 40 children took 2.7 million table walks; each table is now walked once.
+- Fixed `Dictionary.mergeDeep` leaving a frozen first dictionary that holds itself pointing at the
+  original from the second merge on, and calling a custom `__eq` on the first dictionary.
+- `Array.set` and `Array.update` reject fractional and infinite indices, which used to write outside
+  the array. `Array.removeIndex` and `Array.removeIndices` ignore them.
+- `Array.set` and `Array.update` return the same array when they write `nil` past its end.
+- `Array.deduplicate`, `Array.removeValues` and `Dictionary.removeValues` no longer throw on `NaN`.
+
 ## 0.1.1 - 29 December 2026
 
 - Accelerated four-value pushes and dense maps. Added tests for omissions, false values and callback order. Refreshed all five-library medians.

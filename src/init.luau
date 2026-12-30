@@ -142,29 +142,33 @@ local function freezeDeepCyclic(t: any, visited: { [any]: boolean })
 	end
 end
 
-local function freezeDeepDepth(t: any, depth: number)
+-- False when `t` reaches past depth 8. The caller then starts again from the top with a
+-- visited map: a map for each deep branch would walk a tree of parent links once per branch.
+local function freezeDeepDepth(t: any, depth: number): boolean
 	if depth >= 8 then
-		freezeDeepCyclic(t, {})
-		return
+		return false
 	end
 	for k, v in t do
-		if type(k) == "table" then
-			freezeDeepDepth(k, depth + 1)
+		if type(k) == "table" and not freezeDeepDepth(k, depth + 1) then
+			return false
 		end
-		if type(v) == "table" then
-			freezeDeepDepth(v, depth + 1)
+		if type(v) == "table" and not freezeDeepDepth(v, depth + 1) then
+			return false
 		end
 	end
 	if not table.isfrozen(t) then
 		table.freeze(t)
 	end
+	return true
 end
 
 local function freezeDeep(t: any): any
 	if type(t) ~= "table" then
 		return t
 	end
-	freezeDeepDepth(t, 0)
+	if not freezeDeepDepth(t, 0) then
+		freezeDeepCyclic(t, {})
+	end
 	return t
 end
 
@@ -229,7 +233,8 @@ local function equalsDeepCyclic(a: any, b: any, seen: { [any]: { [any]: boolean 
 	return true
 end
 
-local function equalsDeepDepth(a: any, b: any, depth: number): boolean
+-- Nil when the answer lies past depth 8, for the same reason as `freezeDeepDepth`.
+local function equalsDeepDepth(a: any, b: any, depth: number): boolean?
 	if a == b then
 		return true
 	end
@@ -237,13 +242,17 @@ local function equalsDeepDepth(a: any, b: any, depth: number): boolean
 		return false
 	end
 	if depth >= 8 then
-		return equalsDeepCyclic(a, b, {})
+		return nil
 	end
 	for k, va in a do
 		local vb = b[k]
 		if va ~= vb then
-			if type(va) ~= "table" or type(vb) ~= "table" or not equalsDeepDepth(va, vb, depth + 1) then
+			if type(va) ~= "table" or type(vb) ~= "table" then
 				return false
+			end
+			local same = equalsDeepDepth(va, vb, depth + 1)
+			if not same then
+				return same
 			end
 		end
 	end
@@ -256,7 +265,11 @@ local function equalsDeepDepth(a: any, b: any, depth: number): boolean
 end
 
 local function equalsDeep(a: any, b: any): boolean
-	return equalsDeepDepth(a, b, 0)
+	local same = equalsDeepDepth(a, b, 0)
+	if same == nil then
+		return equalsDeepCyclic(a, b, {})
+	end
+	return same
 end
 
 -- ============================================================================
@@ -329,11 +342,22 @@ function Array.equalsDeep(a: { any }, b: { any }): boolean
 	if n ~= #b then
 		return false
 	end
+	local seen: { [any]: { [any]: boolean } }? = nil
 	for i = 1, n do
 		local va = a[i]
 		local vb = b[i]
 		if va ~= vb then
-			if type(va) ~= "table" or type(vb) ~= "table" or not equalsDeepDepth(va, vb, 1) then
+			if type(va) ~= "table" or type(vb) ~= "table" then
+				return false
+			end
+			local same = if seen == nil then equalsDeepDepth(va, vb, 1) else nil
+			if same == nil then
+				-- One map for every element: they may all link back to the same tables.
+				local map = seen or {}
+				seen = map
+				same = equalsDeepCyclic(va, vb, map)
+			end
+			if not same then
 				return false
 			end
 		end
@@ -574,11 +598,13 @@ function Array.set(list: { any }, index: number, value: any): { any }
 	local i = resolveIndex(n, index)
 	if not (i >= 1) then
 		error("Servare.Array.set: index out of bounds", 2)
+	elseif i % 1 ~= 0 then
+		error("Servare.Array.set: index must be a whole number", 2)
 	end
 	if value == None then
 		return Array.removeIndex(list, i)
 	end
-	if i <= n and list[i] == value then
+	if list[i] == value then
 		return list
 	end
 	local out = table.clone(list)
@@ -591,6 +617,8 @@ function Array.update(list: { any }, index: number, updater: (any, number) -> an
 	local i = resolveIndex(n, index)
 	if not (i >= 1) then
 		error("Servare.Array.update: index out of bounds", 2)
+	elseif i % 1 ~= 0 then
+		error("Servare.Array.update: index must be a whole number", 2)
 	end
 	local existing = list[i]
 	local nextValue: any
@@ -604,7 +632,7 @@ function Array.update(list: { any }, index: number, updater: (any, number) -> an
 	if nextValue == None then
 		return Array.removeIndex(list, i)
 	end
-	if i <= n and existing == nextValue then
+	if existing == nextValue then
 		return list
 	end
 	local out = table.clone(list)
@@ -615,7 +643,7 @@ end
 function Array.removeIndex(list: { any }, index: number): { any }
 	local n = #list
 	local i = resolveIndex(n, index)
-	if not (i >= 1 and i <= n) then
+	if not (i >= 1 and i <= n) or i % 1 ~= 0 then
 		return list
 	end
 	if n == 1 then
@@ -644,7 +672,7 @@ function Array.removeIndices(list: { any }, ...: number): { any }
 	local removed = 0
 	for i = 1, argc do
 		local idx = resolveIndex(n, select(i, ...))
-		if idx >= 1 and idx <= n and not skip[idx] then
+		if idx >= 1 and idx <= n and idx % 1 == 0 and not skip[idx] then
 			skip[idx] = true
 			removed += 1
 		end
@@ -699,7 +727,8 @@ function Array.removeValues(list: { any }, ...: any): { any }
 	local drop: { [any]: boolean } = {}
 	for i = 1, argc do
 		local v = select(i, ...)
-		if v ~= nil then
+		-- NaN equals nothing, so there is nothing for it to remove, and it cannot be a key.
+		if v ~= nil and v == v then
 			drop[v] = true
 		end
 	end
@@ -976,7 +1005,10 @@ function Array.deduplicate(list: { any }): { any }
 	for i = 1, n do
 		local v = list[i]
 		if not seen[v] then
-			seen[v] = true
+			-- NaN cannot be a key, and equals nothing, so each one stays.
+			if v == v then
+				seen[v] = true
+			end
 			pos += 1
 			out[pos] = v
 		end
@@ -1309,12 +1341,16 @@ local function needsCleaning(base: any): boolean
 			cacheable = false
 		end
 		for _, value in node do
-			if value == None or value == base then
+			if value == None then
 				return true
-			elseif type(value) == "table" and not seen[value] then
-				seen[value] = true
-				count += 1
-				nodes[count] = value
+			elseif type(value) == "table" then
+				if not seen[value] then
+					seen[value] = true
+					count += 1
+					nodes[count] = value
+				elseif rawequal(value, base) then
+					return true
+				end
 			end
 		end
 		i += 1
@@ -1357,7 +1393,8 @@ local function cleanBase(base: any): any
 		end
 		i += 1
 	end
-	if cacheable then
+	-- A base that something points back to has to be redirected on every call.
+	if cacheable and #parents[base] == 0 then
 		cleanFrozenBases[base] = true
 	end
 	i = 1
@@ -1524,7 +1561,8 @@ function Dictionary.removeValues(dict: { [any]: any }, ...: any): { [any]: any }
 	local drop: { [any]: boolean } = {}
 	for i = 1, argc do
 		local v = select(i, ...)
-		if v ~= nil then
+		-- NaN equals nothing, so there is nothing for it to remove, and it cannot be a key.
+		if v ~= nil and v == v then
 			drop[v] = true
 		end
 	end

@@ -66,9 +66,10 @@ loops in a single zero-dependency file.
 - `equalsDeep` and `freezeDeep` recurse directly with an integer `depth`
   counter for `depth < 8`, allocating **zero** tracking tables on normal state
   trees (**1.45× faster than Sift and Llama**). If recursion ever reaches
-  `depth == 8` (deep trees or cyclic references), they seamlessly switch to
-  visited-map tracking (`equalsDeepCyclic`, `freezeDeepCyclic`) so cyclic
-  tables terminate cleanly without stack overflow.
+  `depth == 8` (deep trees or cyclic references), they start again from the top
+  with one visited map (`equalsDeepCyclic`, `freezeDeepCyclic`), so cyclic
+  tables terminate and each table is walked once. A map for each branch at
+  depth 8 walked a tree of 40 children with parent links 2.7 million times.
 - `copyDeep` lazily allocates its `seen` map only when encountering nested
   tables or table keys, preserving shared DAG references and handling frozen
   sub-tables and cycles safely.

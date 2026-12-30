@@ -32,7 +32,7 @@ original table reference untouched when no change occurs.
 - **`at(list, index)` / `get(list, index)`** — Returns element at `index` (supports negative indices) or `nil`.
 - **`first(list)` / `last(list)`** — Returns `list[1]` or `list[#list]`.
 - **`create(count, value)`** — Pre-sized array of `count` copies of `value` (`{}` if `count <= 0`, `nil`, or `None`).
-- **`range(start, stop?, step?)`** — Pre-sized numeric sequence. With one argument returns `1..start`; infers `step = -1` when `start > stop`. Throws if `step == 0`, or if the step or the length of the sequence is not finite.
+- **`range(start, stop?, step?)`** — Pre-sized numeric sequence. With one argument returns `1..start`; infers `step = -1` when `start > stop`. Throws if `step == 0`. A step away from `stop` gives `{}`; otherwise a step or sequence length that is not finite throws.
 - **`copy(list)` / `copyDeep(list)` / `freeze(list)` / `freezeDeep(list)`** — Shallow/deep copy and freeze.
 - **`equals(a, b)` / `equalsDeep(a, b)`** — Array equality (`#a == #b` and `1..n` comparison).
 
@@ -51,7 +51,7 @@ original table reference untouched when no change occurs.
 
 ### Updating & Removing
 
-- **`set(list, index, value)`** *(shared on no-op)* — Returns a copy with `index` set to `value` (or removed if `value == None`). Throws if resolved index `< 1`.
+- **`set(list, index, value)`** *(shared on no-op)* — Returns a copy with `index` set to `value` (or removed if `value == None`). Throws if the resolved index is `< 1` or not a whole number.
 - **`update(list, index, updater, fallback?)`** *(shared on no-op)* — Replaces `index` with `updater(existing, resolvedIndex)` (or `fallback(resolvedIndex)` when absent). Returning `None` removes the element.
 - **`removeIndex(list, index)`** *(shared on no-op)* — Removes the element at `index`; returns `list` if out of bounds.
 - **`removeIndices(list, ...)`** *(shared on no-op)* — Removes all specified indices in a single pass.

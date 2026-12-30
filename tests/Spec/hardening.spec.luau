@@ -150,4 +150,88 @@ test("mergeDeep strips markers it finds late in a mutable base", function()
 	assert(copied.self == copied and copied ~= cyclic and cyclic.y == nil)
 end)
 
+test("deep freeze and equality visit a tree with parent links once", function()
+	local reads = 0
+	local function tree(): any
+		local root: any = { children = {} }
+		for i = 1, 24 do
+			-- Counts each walk over a child.
+			root.children[i] = setmetatable({ parent = root, id = i }, {
+				__iter = function(self)
+					reads += 1
+					return next, self
+				end,
+			})
+		end
+		return root
+	end
+	local a, b = tree(), tree()
+	assert(Servare.equalsDeep(a, b))
+	assert(reads <= 24 * 20, `equalsDeep walked the children {reads} times`)
+	reads = 0
+	assert(Array.equalsDeep(a.children, b.children))
+	assert(reads <= 24 * 20, `Array.equalsDeep walked the children {reads} times`)
+	b.children[24].id = 0
+	assert(not Servare.equalsDeep(a, b) and not Array.equalsDeep(a.children, b.children))
+	reads = 0
+	Servare.freezeDeep(a)
+	assert(reads <= 24 * 20, `freezeDeep walked the children {reads} times`)
+	assert(table.isfrozen(a) and table.isfrozen(a.children) and table.isfrozen(a.children[24]))
+
+	-- A difference, or a table to freeze, past depth 8 without any cycle.
+	local function chain(leaf: number): any
+		local node: any = { leaf = leaf }
+		for _ = 1, 12 do
+			node = { node }
+		end
+		return node
+	end
+	assert(Servare.equalsDeep(chain(1), chain(1)) and not Servare.equalsDeep(chain(1), chain(2)))
+	local deep = Servare.freezeDeep(chain(1))
+	for _ = 1, 12 do
+		assert(table.isfrozen(deep))
+		deep = deep[1]
+	end
+	assert(table.isfrozen(deep))
+end)
+
+test("a frozen base that holds itself merges the same way every time", function()
+	local base: any = { x = 1 }
+	base.self = base
+	table.freeze(base)
+	for _ = 1, 3 do
+		local merged: any = Dict.mergeDeep(base, { y = 2 })
+		assert(merged.self == merged and merged.y == 2)
+	end
+end)
+
+test("mergeDeep does not call __eq on the base", function()
+	local mt = { __eq = function() error("__eq called") end }
+	local base = setmetatable({ child = setmetatable({}, mt) }, mt) :: any
+	assert(Dict.mergeDeep(base, { y = 1 }).y == 1)
+end)
+
+test("array indices must be whole numbers", function()
+	local list = table.freeze({ 1, 2, 3 })
+	checkCallerError("Array.set fraction", "Servare.Array.set: index must be a whole number", function() return Array.set(list, 1.5, 9) end)
+	checkCallerError("Array.set infinite", "Servare.Array.set: index must be a whole number", function() return Array.set(list, math.huge, 9) end)
+	checkCallerError("Array.update fraction", "Servare.Array.update: index must be a whole number", function() return Array.update(list, 1.5, function() return 9 end) end)
+	assert(Array.removeIndex(list, 1.5) == list and Array.removeIndices(list, 1.5, 2.5) == list)
+	assert(Array.equals(Array.removeIndices(list, 1.5, 3), { 1, 2 }))
+end)
+
+test("writing nil past the end is a no-op", function()
+	local list = table.freeze({ 1, 2, 3 })
+	assert(Array.set(list, 4, nil) == list and Array.set(list, 9, nil) == list)
+	assert(Array.update(list, 4, function(value) return value end) == list)
+end)
+
+test("NaN values are kept, since NaN equals nothing", function()
+	local nan = 0 / 0
+	local unique = Array.deduplicate({ nan, 1, nan, 1 })
+	assert(#unique == 3 and unique[1] ~= unique[1] and unique[2] == 1 and unique[3] ~= unique[3])
+	assert(Array.equals(Array.removeValues({ 1, 2, 3 }, nan, 1), { 2, 3 }))
+	assert(Dict.equals(Dict.removeValues({ a = 1, b = 2 }, nan, 1), { b = 2 }))
+end)
+
 print("hardening.spec.luau passed")
