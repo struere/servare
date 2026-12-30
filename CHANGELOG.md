@@ -2,7 +2,7 @@
 
 All notable changes to Servare are documented here.
 
-## Unreleased
+## 0.1.2 - 29 December 2026
 
 - `Dictionary.mergeDeep` looks for `None` markers in the first dictionary before it records any
   parents or copies. Mutable first dictionaries without markers merge 1.36 times as fast

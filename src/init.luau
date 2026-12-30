@@ -2243,7 +2243,7 @@ table.freeze(Dictionary)
 table.freeze(Set)
 
 local Servare = table.freeze({
-	VERSION = "0.1.1",
+	VERSION = "0.1.2",
 	None = None,
 	isNone = isNone,
 	isEmpty = isEmpty,

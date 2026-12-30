@@ -9,7 +9,7 @@ Part of [Struere](https://github.com/struere), built alongside
 [Purgare](https://github.com/struere/purgare), and
 [Celer](https://github.com/struere/celer).
 
-Release: [v0.1.1](https://github.com/struere/servare/releases/tag/v0.1.1) · [Documentation & benchmarks](https://struere.github.io/servare/)
+Release: [v0.1.2](https://github.com/struere/servare/releases/tag/v0.1.2) · [Documentation & benchmarks](https://struere.github.io/servare/)
 
 ## Quick start
 
