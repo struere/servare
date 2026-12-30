@@ -7,7 +7,9 @@ Llama, and TableUtil.
 Part of [Struere](https://github.com/struere), built alongside
 [Nuntiare](https://github.com/struere/nuntiare),
 [Purgare](https://github.com/struere/purgare), and
-[Celer](https://github.com/struere/celer). · [Docs & benchmarks](https://struere.github.io/servare/)
+[Celer](https://github.com/struere/celer).
+
+Release: [v0.1.1](https://github.com/struere/servare/releases/tag/v0.1.1) · [Documentation & benchmarks](https://struere.github.io/servare/)
 
 ## Quick start
 
@@ -97,33 +99,63 @@ performance, ergonomics, or safety gaps:
   (`Array`/`List`, `Dictionary`/`Dict`, `Set`, `None`) verified against
   `luau-lsp`.
 
-## Installing
+## Install
 
-Grab `Servare.rbxm` (minified) or `Servare-source.rbxm` (readable source) from
-the release artifacts and drop it into `ReplicatedStorage`, or copy
-[src/init.luau](src/init.luau) directly into your Rojo/Argon project.
+Download `Servare.rbxm` from [the latest release](https://github.com/struere/servare/releases/latest),
+or build it yourself with the tools pinned in `rokit.toml`:
+
+```sh
+rokit install
+lune run tools/verify.luau   # checks everything, then writes both models to build/
+```
+
+This produces:
+- `build/Servare.rbxm`: minified, with `--!native` and the Luau types kept.
+- `build/Servare-source.rbxm`: readable source.
+
+Put it in `ReplicatedStorage` (or anywhere both sides can require it) under the
+name `Servare`.
+You can also copy [src/init.luau](src/init.luau) straight into a Rojo or Argon
+project.
 
 ## Documentation
 
-- [API reference](docs/API.md) — every top-level, `Array`/`List`, `Dictionary`/`Dict`, and `Set` function with signatures and semantics.
-- [Design & benchmarks](docs/DESIGN.md) — implementation notes and 5-way P-core benchmark results against Cryo, Sift, Llama, and TableUtil.
-- [Migrating](docs/MIGRATING.md) — side-by-side mapping from Cryo, Sift, Llama, and TableUtil.
-- [Changelog](CHANGELOG.md) — release history.
+- [docs/API.md](docs/API.md) — every top-level, `Array`/`List`, `Dictionary`/`Dict`, and `Set` function with signatures and semantics.
+- [docs/DESIGN.md](docs/DESIGN.md) — implementation notes and 5-way P-core benchmark results against Cryo, Sift, Llama, and TableUtil.
+- [docs/MIGRATING.md](docs/MIGRATING.md) — side-by-side mapping from Cryo, Sift, Llama, and TableUtil.
+- [CHANGELOG.md](CHANGELOG.md) — release history.
 
-## Verification & benchmarks
+## Development
 
-```bash
-lune run tools/verify.luau          # Toolchain, specs, typecheck, Darklua, Argon models, minified specs
-lune run tools/typecheck.luau       # Strict luau-lsp positive & negative fixtures
+The tools are pinned in `rokit.toml` (`rokit install`). Run the same release
+gate CI runs:
+
+```sh
+lune run tools/verify.luau
 ```
 
-Pinned 11-round benchmarks (Windows P-cores):
+`lune run tools/typecheck.luau` runs only the type fixtures.
+
+### Benchmarks
+
+Pinned to performance cores on Windows:
 
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -File benchmarks/pinned.ps1 lune run benchmarks/bench.luau --mode interpreted --rounds 11
 powershell -NoProfile -ExecutionPolicy Bypass -File benchmarks/pinned.ps1 luneblox run benchmarks/bench.luau --mode native --rounds 11
 ```
 
-## License
+### Documentation site
 
-MIT — see [LICENSE](LICENSE).
+Built with Astro Starlight from the Markdown docs in this repository:
+
+```sh
+cd tools/site
+npm ci
+npm run dev      # live preview
+npm run build    # sync docs, build, check links
+```
+
+## Licence
+
+MIT. See [LICENSE](LICENSE).

@@ -1,6 +1,6 @@
 # Changelog
 
-All notable changes to Servare are documented in this file.
+All notable changes to Servare are documented here.
 
 ## Unreleased
 
@@ -13,14 +13,14 @@ All notable changes to Servare are documented in this file.
   interpreted.
 - `Set.intersection` of three or more sets is 1.10 times as fast native and 1.03 times interpreted.
 
-## 0.1.1 — 2026-12-29
+## 0.1.1 - 29 December 2026
 
 - Accelerated four-value pushes and dense maps. Added tests for omissions, false values and callback order. Refreshed all five-library medians.
 - Fixed `Dictionary.mergeDeep` leaving `None` markers in nested tables of the first dictionary. The cleaned copy keeps shared tables and cycles, and a frozen base that needs no cleaning is remembered.
 - Rejected `NaN` indices in `Array.set` / `Array.update` / `Array.removeIndex`, and steps or limits in `Array.range` that give no finite sequence. Preserved nested DAG identity inside `Dictionary.mergeDeep` patches (`copyDeepStripNone`).
 - Added a `Native.check` release-gate step verifying `--!native` / `--!optimize 2` and a ≥2.0× native speedup for `Array.flatten` (measured ~5.5×). Added `tests/Spec/hardening.spec.luau` covering R2 caller-line errors, cycles past depth 8, DAG identity, and structural sharing.
 
-## 0.1.0 — 2026-12-25
+## 0.1.0 - 25 December 2026
 
 Initial release.
 

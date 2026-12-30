@@ -539,7 +539,7 @@ function main() {
 	writeOut(path.join(SITE_DIR, 'src/content/docs/index.mdx'), indexMdx);
 
 	// 2. Getting started
-	const installBody = section(readme, 2, 'Installing', 'README Installing').body;
+	const installBody = section(readme, 2, 'Install', 'README Install').body;
 	const quickStartBody = section(readme, 2, 'Quick start', 'README Quick start').body;
 	const whyBody = section(readme, 2, 'Why Servare', 'README Why Servare').body;
 	const gettingStartedMd = [
@@ -547,7 +547,7 @@ function main() {
 			title: 'Getting started',
 			description: 'Install Servare, update state trees with copy-on-write sharing, and work with immutable arrays, dictionaries, and sets.',
 		}),
-		'## Installing\n\n' + transform(installBody, { srcFile: 'README.md' }),
+		'## Install\n\n' + transform(installBody, { srcFile: 'README.md' }),
 		'\n## Quick start\n\n' + transform(quickStartBody, { srcFile: 'README.md' }),
 		'\n## Why Servare\n\n' + transform(whyBody, { srcFile: 'README.md' }),
 		`\n## Next steps\n\n- Read [the API reference](${withBase('/api/')}) for every top-level, \`Array\`, \`Dictionary\`, and \`Set\` helper.\n- Moving from Cryo, Sift, Llama, or TableUtil? See [the migration guide](${withBase('/migrating/')}).\n- Curious how it is built? Read [the design notes](${withBase('/design/')}) or [explore the benchmarks](${withBase('/benchmarks/')}).`,

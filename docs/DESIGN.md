@@ -1,4 +1,4 @@
-# Servare Design & Performance Findings
+# Servare design
 
 Servare is a standalone Roblox/Luau immutable collections library
 ([src/init.luau](../src/init.luau)) built for

@@ -1,4 +1,4 @@
-# Servare API Reference
+# Servare API
 
 All namespaces (`Servare`, `Servare.Array`, `Servare.Dictionary`, `Servare.Set`)
 are frozen tables exported from [src/init.luau](../src/init.luau).
